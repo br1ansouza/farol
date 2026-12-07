@@ -9,6 +9,7 @@ import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
+import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
@@ -31,7 +32,18 @@ class FarolAcessoPlugin : Plugin() {
 
     override fun load() {
         linkPendente = conviteDe(activity.intent)
+        // Recado buscado pelo código nativo também aparece na tela, se o app estiver aberto.
+        Recados.aoReceber = { recados ->
+            val mensagens = JSArray()
+            for (indice in 0 until recados.length()) mensagens.put(recados.get(indice))
+            notifyListeners("recados", JSObject().put("mensagens", mensagens))
+        }
         if (Armazem(context).membro) Recados.agendar(context)
+    }
+
+    override fun handleOnDestroy() {
+        Recados.aoReceber = null
+        super.handleOnDestroy()
     }
 
     override fun handleOnNewIntent(intent: Intent) {
@@ -108,6 +120,16 @@ class FarolAcessoPlugin : Plugin() {
             return
         }
         call.resolve(JSObject().put("status", resposta.status).put("corpo", resposta.corpo))
+    }
+
+    /**
+     * Busca os recados pendentes agora. Cada um vira notificação do Android e chega à
+     * interface pelo evento "recados".
+     */
+    @PluginMethod
+    fun conferirRecados(call: PluginCall) {
+        Recados.conferir(context)
+        call.resolve()
     }
 
     /**
@@ -253,9 +275,16 @@ class FarolAcessoPlugin : Plugin() {
         return servidor
     }
 
+    /**
+     * O convite chega pelo link do servidor (https://servidor/entrar#chave), que o Android
+     * entrega direto ao app, ou por farol://entrar, vindo da página do convite. A interface
+     * só tira a chave dele; o endereço do servidor nunca vem do convite.
+     */
     private fun conviteDe(intent: Intent?): String? {
         val dados: Uri = intent?.data ?: return null
-        return if (dados.scheme == "farol" && dados.host == "entrar") dados.toString() else null
+        val doApp = dados.scheme == "farol" && dados.host == "entrar"
+        val daPagina = dados.scheme == "https" && dados.path == "/entrar"
+        return if (doApp || daPagina) dados.toString() else null
     }
 
     private fun nomeSugerido(): String =

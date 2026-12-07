@@ -70,7 +70,7 @@ const passos: Passo[] = [
     chave: 'bateria',
     titulo: 'Bateria sem restrição',
     porque:
-      'Para o Android não encerrar o Farol em segundo plano. Alguns aparelhos fazem isso por conta própria.',
+      'Para o Android não encerrar o Farol em segundo plano e os recados chegarem na hora com a tela bloqueada.',
     icone: BatteryCharging,
     obrigatorio: false,
     concedida: (d) => d.permissoes.isentoDeBateria,

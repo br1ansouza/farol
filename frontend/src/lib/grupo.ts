@@ -126,8 +126,5 @@ export interface Recado {
 
 export const enviarRecado = (para: string, texto: string) =>
   api<void>('POST', '/api/mensagens', { para, texto });
-/** Busca os recados pendentes. Cada um é entregue uma vez só. */
-export const buscarRecados = async () =>
-  (await api<{ mensagens: Recado[] }>('GET', '/api/mensagens/pendentes')).mensagens;
 export const buscarEventos = async () =>
   (await api<{ eventos: Evento[] }>('GET', '/api/eventos')).eventos;

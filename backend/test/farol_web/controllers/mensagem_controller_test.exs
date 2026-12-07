@@ -3,7 +3,9 @@ defmodule FarolWeb.MensagemControllerTest do
 
   import Farol.AcessoFixtures
 
+  alias Farol.Acesso
   alias Farol.Acesso.Limite
+  alias Farol.Mensagens
 
   setup do
     Limite.zerar()
@@ -24,6 +26,63 @@ defmodule FarolWeb.MensagemControllerTest do
       build_conn() |> requisitar(visita, :get, "/api/mensagens/pendentes") |> json_response(200)
 
     assert de_novo["mensagens"] == []
+  end
+
+  test "o fluxo avisa do recado que já esperava e do que chega depois", %{
+    conn: conn,
+    dono: dono,
+    visita: visita
+  } do
+    {:ok, _} = Mensagens.enviar(dono.aparelho, visita.aparelho.id, "Oi 👋")
+
+    # Chega com o fluxo já aberto. O fluxo roda neste processo, então o envio vai em outro.
+    depois =
+      Task.async(fn ->
+        Process.sleep(300)
+        Mensagens.enviar(dono.aparelho, visita.aparelho.id, "Tudo bem?")
+      end)
+
+    resposta = requisitar(conn, visita, :get, "/api/mensagens/fluxo")
+    assert {:ok, _} = Task.await(depois)
+
+    assert ["text/event-stream" <> _] = get_resp_header(resposta, "content-type")
+    corpo = response(resposta, 200)
+    # Um aviso logo na abertura, outro quando o segundo recado chegou, e pulsos no meio.
+    assert String.starts_with?(corpo, "data: m\n\n")
+    assert length(String.split(corpo, "data: m\n\n")) == 3
+    assert corpo =~ ": p\n\n"
+
+    # O fluxo só avisa: os recados continuam esperando a busca.
+    recebidas =
+      build_conn() |> requisitar(visita, :get, "/api/mensagens/pendentes") |> json_response(200)
+
+    assert [%{"texto" => "Oi 👋"}, %{"texto" => "Tudo bem?"}] = recebidas["mensagens"]
+  end
+
+  test "o fluxo exige assinatura e termina quando o aparelho é removido", %{
+    conn: conn,
+    dono: dono,
+    visita: visita
+  } do
+    assert conn |> get("/api/mensagens/fluxo") |> json_response(401)
+
+    # Prazo longo de propósito: se o fluxo terminar logo, foi pela remoção.
+    padrao = Application.fetch_env!(:farol, :fluxo_de_recados)
+    Application.put_env(:farol, :fluxo_de_recados, duracao_ms: 10_000, pulso_ms: 100)
+    on_exit(fn -> Application.put_env(:farol, :fluxo_de_recados, padrao) end)
+
+    remocao =
+      Task.async(fn ->
+        Process.sleep(200)
+        Acesso.remover_aparelho(dono.aparelho, visita.aparelho.id)
+      end)
+
+    antes = System.monotonic_time(:millisecond)
+    resposta = requisitar(build_conn(), visita, :get, "/api/mensagens/fluxo")
+    assert :ok = Task.await(remocao)
+
+    assert response(resposta, 200) =~ ": p\n\n"
+    assert System.monotonic_time(:millisecond) - antes < 5_000
   end
 
   test "destino de outro grupo responde 404 e corpo inválido 422", %{conn: conn, dono: dono} do

@@ -88,6 +88,14 @@ precisa existir).
 2. No app, **Criar um grupo**. A cota de grupos por dia fica em `config :farol, grupos_por_dia`.
 2. Mande o convite para os outros aparelhos em até 24 horas; depois disso o grupo tranca sozinho.
 
+## Link do convite
+
+O convite é `https://<PHX_HOST>/entrar#chave`. Para o Android abrir esse link direto no app,
+o servidor publica `/.well-known/assetlinks.json` com o pacote e a impressão digital SHA-256
+do certificado que assina o APK (`config :farol, :app_android`). Quem montar o app com outro
+certificado troca a impressão ali: ela sai em `apksigner verify --print-certs`. Sem essa
+verificação o link continua funcionando, passando pela página do convite.
+
 ## O que conferir no ar
 
 - `http://` redireciona para `https://` e a resposta traz `strict-transport-security`.
