@@ -16,6 +16,7 @@ import {
   type Evento,
   type Grupo,
   grupoEmCache,
+  informarCompartilhamento,
   removerAparelho,
   trancar,
   trocarChave,
@@ -112,6 +113,7 @@ export function Inicio({ aoVoltar, aoSairDoGrupo, aoGerarConvite, aoAbrirDiagnos
     executar(async () => {
       for (const qual of permissoesNaOrdem) await localizacao.pedirPermissao({ qual });
       await localizacao.ativar();
+      await informarCompartilhamento(true);
       avisar('Compartilhando a localização');
     });
 
@@ -153,7 +155,17 @@ export function Inicio({ aoVoltar, aoSairDoGrupo, aoGerarConvite, aoAbrirDiagnos
                 : 'Não estou compartilhando'}
             </span>
             {coleta.ativo ? (
-              <Botao disabled={ocupado} onClick={() => executar(() => localizacao.desativar())}>
+              <Botao
+                disabled={ocupado}
+                onClick={() =>
+                  executar(async () => {
+                    await localizacao.desativar();
+                    // O grupo vê "Pausado" em vez de achar que o aparelho está parado no último lugar.
+                    await informarCompartilhamento(false);
+                    avisar('Compartilhamento pausado');
+                  })
+                }
+              >
                 Pausar
               </Botao>
             ) : (

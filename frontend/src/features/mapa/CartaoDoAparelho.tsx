@@ -13,7 +13,7 @@ interface Props {
 
 /** Quem foi tocado no mapa: a velocidade se está em movimento, ou onde está e há quanto tempo. */
 export function CartaoDoAparelho({ aparelho, agora, aoFechar, aoVerHistorico }: Props) {
-  const { titulo, detalhe } = situacao(aparelho.estado, agora);
+  const { titulo, detalhe } = situacao(aparelho.estado, agora, aparelho.pausado);
   const estado = aparelho.estado;
 
   return (

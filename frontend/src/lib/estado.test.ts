@@ -56,6 +56,16 @@ describe('situação do aparelho', () => {
     expect(descrever(estado({ desde: '2026-12-07T14:25:00Z' }), agora)).toBe('Parado há 35 min');
   });
 
+  test('quem pausou aparece como pausado, não como parado no último lugar', () => {
+    const emCasa = estado({ lugar: 'Casa', visto_em: '2026-12-07T14:20:00Z' });
+
+    expect(situacao(emCasa, agora, true)).toEqual({
+      titulo: 'Pausado',
+      detalhe: 'Última posição há 40 min',
+    });
+    expect(descrever(emCasa, agora, true)).toBe('Pausado · última posição há 40 min');
+  });
+
   test('andando', () => {
     expect(descrever(estado({ estado: 'andando', desde: '2026-12-07T14:55:00Z' }), agora)).toBe(
       'Andando há 5 min',
