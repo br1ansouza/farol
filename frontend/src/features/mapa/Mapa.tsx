@@ -32,6 +32,7 @@ interface Props {
   aoSairDoGrupo: () => void;
   aoAbrirGrupo: () => void;
   aoAbrirDiagnostico: () => void;
+  aoAbrirPerfil: () => void;
 }
 
 type Aba = 'aparelhos' | 'percursos' | 'lugares';
@@ -48,7 +49,13 @@ const NOVA_TENTATIVA_MS = 5000;
 const RELOGIO_MS = 30_000;
 const ZOOM_NA_PESSOA = 16;
 
-export function Mapa({ servidor, aoSairDoGrupo, aoAbrirGrupo, aoAbrirDiagnostico }: Props) {
+export function Mapa({
+  servidor,
+  aoSairDoGrupo,
+  aoAbrirGrupo,
+  aoAbrirDiagnostico,
+  aoAbrirPerfil,
+}: Props) {
   // Abre com o último estado conhecido de cada aparelho; o servidor atualiza por trás.
   const [grupo, setGrupo] = useState<Grupo | null>(grupoEmCache);
   const [lugares, setLugares] = useState<Lugar[]>([]);
@@ -188,6 +195,7 @@ export function Mapa({ servidor, aoSairDoGrupo, aoAbrirGrupo, aoAbrirDiagnostico
     setMenu(false);
     if (destino === 'grupo') return aoAbrirGrupo();
     if (destino === 'diagnostico') return aoAbrirDiagnostico();
+    if (destino === 'perfil') return aoAbrirPerfil();
     setSelecionado(null);
     setHistoricoDe(null);
     setCriandoLugar(false);
@@ -306,7 +314,9 @@ export function Mapa({ servidor, aoSairDoGrupo, aoAbrirGrupo, aoAbrirDiagnostico
                 </nav>
 
                 <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-1">
-                  {aba === 'percursos' && <FolhaDePercursos percursos={percursos} />}
+                  {aba === 'percursos' && (
+                    <FolhaDePercursos percursos={percursos} aparelhos={aparelhos} />
+                  )}
 
                   {aba === 'lugares' && (
                     <FolhaDeLugares
@@ -392,6 +402,7 @@ export function Mapa({ servidor, aoSairDoGrupo, aoAbrirGrupo, aoAbrirDiagnostico
       {menu && (
         <Gaveta
           nomeDoGrupo={grupo?.nome ?? 'Grupo'}
+          este={aparelhos.find((aparelho) => aparelho.este)}
           aoEscolher={irPara}
           aoFechar={() => setMenu(false)}
         />

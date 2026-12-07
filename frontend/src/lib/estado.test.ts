@@ -6,6 +6,7 @@ import {
   duracao,
   haQuanto,
   inicial,
+  quandoFoi,
   resumo,
   situacao,
   trajeto,
@@ -84,6 +85,14 @@ test('resumo do percurso', () => {
   expect(duracao(3600)).toBe('1 h');
   expect(duracao(3600 + 20 * 60)).toBe('1 h 20 min');
   expect(distancia(640)).toBe('640 m');
+});
+
+test('quandoFoi', () => {
+  const meioDia = new Date(2026, 11, 7, 12, 0).getTime();
+
+  expect(quandoFoi(new Date(2026, 11, 7, 8, 5).toISOString(), meioDia)).toBe('Hoje, 08:05');
+  expect(quandoFoi(new Date(2026, 11, 6, 23, 30).toISOString(), meioDia)).toBe('Ontem, 23:30');
+  expect(quandoFoi(new Date(2026, 11, 4, 19, 5).toISOString(), meioDia)).toBe('sex., 04/12, 19:05');
 });
 
 test('trajeto', () => {
