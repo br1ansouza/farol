@@ -7,13 +7,14 @@ defmodule Farol.Localizacao.Posicao do
 
   import Ecto.Changeset
 
+  alias Farol.Localizacao.Limpeza
+
   @estados ~w(parado andando em_veiculo)
   # Leitura pior que isso não serve nem para dizer em que bairro o aparelho está.
   @precisao_maxima_m 2_000
   # 150 m/s: acima de qualquer veículo terrestre, abaixo de erro grosseiro de GPS.
   @velocidade_maxima_ms 150
   @tolerancia_futuro_s 120
-  @idade_maxima_dias 10
 
   @primary_key {:id, Ecto.UUID, autogenerate: false}
   @foreign_key_type :binary_id
@@ -65,7 +66,8 @@ defmodule Farol.Localizacao.Posicao do
         DateTime.diff(registrada_em, agora) > @tolerancia_futuro_s ->
           [registrada_em: "no futuro"]
 
-        DateTime.diff(agora, registrada_em, :day) > @idade_maxima_dias ->
+        # Mais velha que o histórico guardado: seria apagada na próxima limpeza.
+        DateTime.diff(agora, registrada_em, :day) >= Limpeza.dias() ->
           [registrada_em: "antiga demais"]
 
         true ->
