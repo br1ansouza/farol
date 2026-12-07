@@ -8,7 +8,6 @@ defmodule Farol.Acesso do
 
   import Ecto.Query
 
-  alias Ecto.Multi
   alias Farol.Acesso.{Aparelho, Assinatura, Evento, Grupo, Limite, Nome}
   alias Farol.Repo
 
@@ -37,24 +36,32 @@ defmodule Farol.Acesso do
          {:ok, nome, chave_publica} <- dados_do_aparelho(atributos_do_aparelho) do
       chave = nova_chave()
 
-      Multi.new()
-      |> Multi.insert(:grupo, %Grupo{
+      Repo.transaction(fn ->
+        criar_grupo_e_aparelho(nome_do_grupo, nome, chave_publica, chave)
+      end)
+    end
+  end
+
+  defp criar_grupo_e_aparelho(nome_do_grupo, nome, chave_publica, chave) do
+    grupo =
+      Repo.insert!(%Grupo{
         nome: nome_do_grupo,
         chave_hash: hash(chave),
         tranca_sozinho_em: prazo()
       })
-      |> Multi.insert(:aparelho, fn %{grupo: grupo} ->
-        %Aparelho{grupo_id: grupo.id, nome: nome, chave_publica: chave_publica}
-      end)
-      |> Multi.insert(:evento, fn %{aparelho: aparelho} -> evento(aparelho, "grupo_criado") end)
-      |> Repo.transaction()
-      |> case do
-        {:ok, %{grupo: grupo, aparelho: aparelho}} ->
-          {:ok, %{grupo: grupo, aparelho: aparelho, chave: chave}}
 
-        {:error, _, _, _} ->
-          {:error, :invalido}
-      end
+    # Chave pública já cadastrada em outro grupo: o insert é ignorado e nada é criado.
+    aparelho =
+      Repo.insert!(%Aparelho{grupo_id: grupo.id, nome: nome, chave_publica: chave_publica},
+        on_conflict: :nothing,
+        conflict_target: :chave_publica
+      )
+
+    if Repo.exists?(from a in Aparelho, where: a.id == ^aparelho.id) do
+      Repo.insert!(evento(aparelho, "grupo_criado"))
+      %{grupo: grupo, aparelho: aparelho, chave: chave}
+    else
+      Repo.rollback(:invalido)
     end
   end
 
@@ -156,13 +163,7 @@ defmodule Farol.Acesso do
   def remover_aparelho(%Aparelho{} = autor, alvo_id) do
     with {:ok, alvo_id} <- Ecto.UUID.cast(alvo_id),
          %Aparelho{} = alvo <- Repo.get_by(Aparelho, id: alvo_id, grupo_id: autor.grupo_id) do
-      tipo = if alvo.id == autor.id, do: "aparelho_saiu", else: "aparelho_removido"
-
-      {:ok, _} =
-        Multi.new()
-        |> Multi.delete(:aparelho, alvo)
-        |> Multi.insert(:evento, evento(alvo, tipo))
-        |> Repo.transaction()
+      {:ok, _} = Repo.transaction(fn -> apagar_aparelho(autor, alvo) end)
 
       # Derruba na hora o socket do aparelho removido, se estiver aberto.
       Phoenix.PubSub.broadcast(Farol.PubSub, "aparelho:#{alvo.id}", %Phoenix.Socket.Broadcast{
@@ -183,6 +184,20 @@ defmodule Farol.Acesso do
     end
   end
 
+  defp apagar_aparelho(autor, alvo) do
+    tipo = if alvo.id == autor.id, do: "aparelho_saiu", else: "aparelho_removido"
+    Repo.delete!(alvo)
+    Repo.insert!(evento(alvo, tipo))
+
+    # Quem foi removido por outro ainda tem o convite guardado (ou pode ter gerado um
+    # só dele antes de sair): a chave atual deixa de valer e o grupo fica trancado.
+    if alvo.id != autor.id do
+      Repo.update_all(from(g in Grupo, where: g.id == ^autor.grupo_id),
+        set: [chave_hash: hash(nova_chave()), trancado: true, updated_at: DateTime.utc_now()]
+      )
+    end
+  end
+
   def eventos(%Aparelho{grupo_id: grupo_id}, limite \\ 50) do
     Repo.all(
       from e in Evento,
@@ -194,12 +209,13 @@ defmodule Farol.Acesso do
 
   defp atualizar_grupo(%Aparelho{} = aparelho, mudancas, tipo) do
     {:ok, _} =
-      Multi.new()
-      |> Multi.update_all(:grupo, from(g in Grupo, where: g.id == ^aparelho.grupo_id),
-        set: [{:updated_at, DateTime.utc_now()} | mudancas]
-      )
-      |> Multi.insert(:evento, evento(aparelho, tipo))
-      |> Repo.transaction()
+      Repo.transaction(fn ->
+        Repo.update_all(from(g in Grupo, where: g.id == ^aparelho.grupo_id),
+          set: [{:updated_at, DateTime.utc_now()} | mudancas]
+        )
+
+        Repo.insert!(evento(aparelho, tipo))
+      end)
 
     :ok
   end

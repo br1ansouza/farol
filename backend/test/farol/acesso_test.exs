@@ -50,6 +50,15 @@ defmodule Farol.AcessoTest do
                Acesso.criar_grupo(segredo(), "X", aparelho_novo(), origem)
     end
 
+    test "chave pública já usada em outro grupo é recusada sem criar o grupo" do
+      {_privada, publica} = nova_chave_de_aparelho()
+      repetido = %{"nome" => "X", "chave_publica" => publica}
+      {:ok, _} = Acesso.criar_grupo(segredo(), "Primeiro", repetido, ip())
+
+      assert {:error, :invalido} = Acesso.criar_grupo(segredo(), "Segundo", repetido, ip())
+      assert Repo.aggregate(Grupo, :count) == 1
+    end
+
     test "recusa chave pública que não é P-256" do
       invalido = %{"nome" => "X", "chave_publica" => Base.encode64(:crypto.strong_rand_bytes(91))}
 
@@ -130,6 +139,28 @@ defmodule Farol.AcessoTest do
 
       assert [%{tipo: "aparelho_removido", nome_do_aparelho: "Segundo"} | _] =
                Acesso.eventos(primeiro)
+    end
+
+    test "remover outro aparelho invalida a chave e tranca o grupo" do
+      %{aparelho: primeiro, chave: chave} = grupo_fixture()
+      %{aparelho: segundo} = entrar_fixture(chave)
+
+      # Antes de ser removido, o segundo gera um convite que só ele conhece.
+      {:ok, chave_do_segundo} = Acesso.trocar_chave(segundo)
+      :ok = Acesso.remover_aparelho(primeiro, segundo.id)
+
+      assert {:error, :recusado} = Acesso.entrar(chave, aparelho_novo(), ip())
+      assert {:error, :recusado} = Acesso.entrar(chave_do_segundo, aparelho_novo(), ip())
+      refute Acesso.grupo_de(primeiro).aceita_novos
+    end
+
+    test "sair por conta própria não mexe na chave do grupo" do
+      %{chave: chave} = grupo_fixture()
+      %{aparelho: segundo} = entrar_fixture(chave)
+
+      :ok = Acesso.remover_aparelho(segundo, segundo.id)
+
+      assert {:ok, _} = Acesso.entrar(chave, aparelho_novo(), ip())
     end
 
     test "aparelho de outro grupo responde como inexistente" do
