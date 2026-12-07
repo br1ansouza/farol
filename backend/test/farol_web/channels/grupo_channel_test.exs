@@ -72,6 +72,25 @@ defmodule FarolWeb.GrupoChannelTest do
     assert_push "estado", %{id: ^id, estado: "em_veiculo", bateria: 81, lat: -30.5}
   end
 
+  test "pausar aparece para o grupo e uma posição nova desfaz a pausa" do
+    %{aparelho: aparelho, chave: chave} = grupo_fixture()
+    %{aparelho: outro} = entrar_fixture(chave)
+    {:ok, socket} = conectar(outro)
+    {:ok, _, _} = subscribe_and_join(socket, "grupo:#{aparelho.grupo_id}")
+
+    pausado? = fn ->
+      Enum.find(Acesso.grupo_de(outro).aparelhos, &(&1.id == aparelho.id)).pausado
+    end
+
+    :ok = Localizacao.Estado.pausar(aparelho, true)
+    id = aparelho.id
+    assert_push "pausa", %{id: ^id, pausado: true}
+    assert pausado?.()
+
+    {:ok, _} = Localizacao.registrar_lote(aparelho.id, [posicao()])
+    refute pausado?.()
+  end
+
   test "lote atrasado não sobrescreve o estado mais novo" do
     %{aparelho: aparelho} = grupo_fixture()
     agora = DateTime.utc_now()

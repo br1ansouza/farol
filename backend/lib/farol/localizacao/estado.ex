@@ -44,7 +44,8 @@ defmodule Farol.Localizacao.Estado do
         select: a
 
     case Repo.update_all(consulta,
-           set: [{:lugar_id, lugar_id}, {:estado_desde, desde} | mudancas]
+           # Posição nova significa que o aparelho voltou a compartilhar.
+           set: [{:lugar_id, lugar_id}, {:estado_desde, desde}, {:pausado, false} | mudancas]
          ) do
       {1, [aparelho]} ->
         estado = de(%{aparelho | lugar: lugar})
@@ -58,6 +59,19 @@ defmodule Farol.Localizacao.Estado do
       _ ->
         :ok
     end
+  end
+
+  @doc "Marca o aparelho como pausado (ou de volta) e avisa o grupo."
+  def pausar(%Aparelho{} = aparelho, pausado) when is_boolean(pausado) do
+    {1, _} =
+      Repo.update_all(from(a in Aparelho, where: a.id == ^aparelho.id), set: [pausado: pausado])
+
+    FarolWeb.Endpoint.broadcast("grupo:#{aparelho.grupo_id}", "pausa", %{
+      id: aparelho.id,
+      pausado: pausado
+    })
+
+    :ok
   end
 
   @doc "O estado no formato entregue ao app. Nulo para quem ainda não enviou posição."

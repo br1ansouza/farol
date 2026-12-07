@@ -75,9 +75,13 @@ export function haQuantoTempo(desde: string, agora = Date.now()): string {
 export function situacao(
   estado: EstadoDoAparelho | null,
   agora = Date.now(),
+  pausado = false,
 ): { titulo: string; detalhe: string } {
   if (!estado)
     return { titulo: 'Sem posição ainda', detalhe: 'Aparece quando este aparelho compartilhar.' };
+  // Quem pausou não está "parado em casa": a última posição pode já não valer.
+  if (pausado)
+    return { titulo: 'Pausado', detalhe: `Última posição ${haQuanto(estado.visto_em, agora)}` };
 
   const tempo = haQuantoTempo(estado.desde, agora);
   if (estado.estado === 'em_veiculo') {
@@ -93,8 +97,13 @@ export function situacao(
 }
 
 /** A situação em uma linha, para a lista: "62 km/h", "Em Casa há 2 h". */
-export function descrever(estado: EstadoDoAparelho | null, agora = Date.now()): string {
-  const { titulo, detalhe } = situacao(estado, agora);
+export function descrever(
+  estado: EstadoDoAparelho | null,
+  agora = Date.now(),
+  pausado = false,
+): string {
+  const { titulo, detalhe } = situacao(estado, agora, pausado);
   if (!estado) return titulo;
+  if (pausado) return `${titulo} · ${detalhe.toLocaleLowerCase('pt-BR')}`;
   return estado.estado === 'em_veiculo' ? `${titulo} · em movimento` : `${titulo} ${detalhe}`;
 }

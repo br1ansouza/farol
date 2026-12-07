@@ -39,6 +39,7 @@ defmodule FarolWeb.Router do
     delete "/aparelhos/:id", AparelhoController, :delete
     get "/aparelhos/:id/foto/:tamanho", PerfilController, :foto
     put "/perfil", PerfilController, :renomear
+    put "/perfil/compartilhamento", PerfilController, :compartilhamento
     put "/perfil/foto", PerfilController, :trocar_foto
     delete "/perfil/foto", PerfilController, :remover_foto
     get "/lugares", LugarController, :index

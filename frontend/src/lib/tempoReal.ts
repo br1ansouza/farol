@@ -5,6 +5,7 @@ import type { EstadoDoAparelho } from './grupo';
 
 interface Ouvintes {
   aoMudarEstado: (id: string, estado: EstadoDoAparelho) => void;
+  aoPausar: (id: string, pausado: boolean) => void;
   aoSairAparelho: (id: string) => void;
   aoTerminarPercurso: () => void;
 }
@@ -62,6 +63,9 @@ export function acompanharGrupo(servidor: string, ouvintes: Ouvintes): () => voi
     const canal = novo.channel(credencial.topico);
     canal.on('estado', ({ id, ...estado }: EstadoDoAparelho & { id: string }) =>
       ouvintes.aoMudarEstado(id, estado),
+    );
+    canal.on('pausa', ({ id, pausado }: { id: string; pausado: boolean }) =>
+      ouvintes.aoPausar(id, pausado),
     );
     canal.on('aparelho_saiu', ({ id }: { id: string }) => ouvintes.aoSairAparelho(id));
     canal.on('percurso', () => ouvintes.aoTerminarPercurso());

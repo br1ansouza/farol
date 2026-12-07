@@ -26,6 +26,8 @@ export interface Aparelho {
   id: string;
   nome: string;
   foto_hash: string | null;
+  /** Pausou o compartilhamento por conta própria. */
+  pausado: boolean;
   estado: EstadoDoAparelho | null;
   entrou_em: string;
   este: boolean;
@@ -78,6 +80,8 @@ export const removerAparelho = (id: string) => api<void>('DELETE', `/api/aparelh
 export const renomear = (nome: string) => api<{ nome: string }>('PUT', '/api/perfil', { nome });
 export const enviarFoto = (foto: string) =>
   api<{ foto_hash: string }>('PUT', '/api/perfil/foto', { foto });
+export const informarCompartilhamento = (ativo: boolean) =>
+  api<{ pausado: boolean }>('PUT', '/api/perfil/compartilhamento', { ativo });
 export const removerFoto = () => api<void>('DELETE', '/api/perfil/foto');
 export const buscarLugares = async () =>
   (await api<{ lugares: Lugar[] }>('GET', '/api/lugares')).lugares;

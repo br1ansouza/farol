@@ -104,10 +104,22 @@ export function Mapa({ servidor, aoSairDoGrupo, aoAbrirGrupo, aoAbrirDiagnostico
             atual &&
             guardar({
               ...atual,
-              aparelhos: atual.aparelhos.map((a) => (a.id === id ? { ...a, estado } : a)),
+              // Posição nova quer dizer que voltou a compartilhar.
+              aparelhos: atual.aparelhos.map((a) =>
+                a.id === id ? { ...a, estado, pausado: false } : a,
+              ),
             }),
         );
       },
+      aoPausar: (id, pausado) =>
+        setGrupo(
+          (atual) =>
+            atual &&
+            guardar({
+              ...atual,
+              aparelhos: atual.aparelhos.map((a) => (a.id === id ? { ...a, pausado } : a)),
+            }),
+        ),
       aoSairAparelho: () => void atualizar(),
       aoTerminarPercurso: () => void atualizar(),
     });
@@ -326,7 +338,7 @@ export function Mapa({ servidor, aoSairDoGrupo, aoAbrirGrupo, aoAbrirDiagnostico
                               </span>
                               {/* Duas linhas: com a fonte do sistema aumentada o estado não cabe em uma. */}
                               <span className="line-clamp-2 text-caption text-ink-soft tabular-nums">
-                                {descrever(aparelho.estado, agora)}
+                                {descrever(aparelho.estado, agora, aparelho.pausado)}
                               </span>
                             </span>
                             {aparelho.estado?.bateria != null && (
@@ -361,7 +373,7 @@ export function Mapa({ servidor, aoSairDoGrupo, aoAbrirGrupo, aoAbrirDiagnostico
                         {aparelho.nome}
                       </span>
                       <span className="w-full truncate text-center text-caption text-ink-faint tabular-nums">
-                        {situacao(aparelho.estado, agora).titulo}
+                        {situacao(aparelho.estado, agora, aparelho.pausado).titulo}
                       </span>
                     </button>
                   </li>

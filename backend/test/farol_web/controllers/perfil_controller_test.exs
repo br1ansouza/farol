@@ -44,6 +44,22 @@ defmodule FarolWeb.PerfilControllerTest do
            |> json_response(404)
   end
 
+  test "pausa e retoma o compartilhamento do próprio aparelho", %{conn: conn} do
+    dono = grupo_fixture()
+
+    assert conn
+           |> requisitar(dono, :put, "/api/perfil/compartilhamento", %{"ativo" => false})
+           |> json_response(200) ==
+             %{"pausado" => true}
+
+    grupo = build_conn() |> requisitar(dono, :get, "/api/grupo") |> json_response(200)
+    assert [%{"pausado" => true}] = grupo["aparelhos"]
+
+    assert build_conn()
+           |> requisitar(dono, :put, "/api/perfil/compartilhamento", %{"ativo" => "sim"})
+           |> json_response(422)
+  end
+
   test "recusa foto que não é imagem e nome inválido", %{conn: conn} do
     dono = grupo_fixture()
 
