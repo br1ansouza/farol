@@ -16,6 +16,8 @@ interface FarolMapaPlugin {
   }): Promise<void>;
   esconder(): Promise<void>;
   definirAparelhos(opcoes: { aparelhos: AparelhoNoMapa[] }): Promise<void>;
+  definirLugares(opcoes: { lugares: { lat: number; lon: number; raioM: number }[] }): Promise<void>;
+  centro(): Promise<{ lat: number; lon: number }>;
   focar(opcoes: { lat: number; lon: number }): Promise<void>;
   addListener(
     evento: 'aparelhoTocado',

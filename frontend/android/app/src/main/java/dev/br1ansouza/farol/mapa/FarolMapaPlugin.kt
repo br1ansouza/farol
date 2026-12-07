@@ -19,13 +19,19 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.FillLayer
+import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
+import org.maplibre.geojson.Polygon
 import java.io.File
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 private data class AparelhoNoMapa(
     val id: String,
@@ -51,6 +57,7 @@ class FarolMapaPlugin : Plugin() {
     private var toqueNoMapa = false
     private var aparelhos: List<AparelhoNoMapa> = emptyList()
     private var enquadrado = false
+    private var lugares: List<Feature> = emptyList()
 
     @SuppressLint("ClickableViewAccessibility")
     override fun load() {
@@ -130,6 +137,34 @@ class FarolMapaPlugin : Plugin() {
         }
     }
 
+    /** Lugares do grupo: o contorno fino do raio de cada um. */
+    @PluginMethod
+    fun definirLugares(call: PluginCall) {
+        val lista = call.getArray("lugares")
+        val novos = (0 until lista.length()).map { indice ->
+            val item = lista.getJSONObject(indice)
+            circulo(item.getDouble("lat"), item.getDouble("lon"), item.getDouble("raioM"))
+        }
+        activity.runOnUiThread {
+            lugares = novos
+            desenharLugares()
+            call.resolve()
+        }
+    }
+
+    /** Onde o centro da área visível do mapa está apontando. */
+    @PluginMethod
+    fun centro(call: PluginCall) {
+        activity.runOnUiThread {
+            val alvo = mapa?.cameraPosition?.target
+            if (alvo == null) {
+                call.reject("O mapa ainda não carregou.")
+            } else {
+                call.resolve(JSObject().put("lat", alvo.latitude).put("lon", alvo.longitude))
+            }
+        }
+    }
+
     @PluginMethod
     fun focar(call: PluginCall) {
         val lat = call.getDouble("lat")
@@ -205,6 +240,20 @@ class FarolMapaPlugin : Plugin() {
         estilo = null
         val endereco = if (temaEscuro) ESTILO_ESCURO else ESTILO_CLARO
         mapa?.setStyle(Style.Builder().fromUri(endereco)) { carregado ->
+            // Lugares por baixo dos marcadores: contorno fino, preenchimento quase invisível.
+            carregado.addSource(GeoJsonSource(FONTE_DE_LUGARES))
+            carregado.addLayer(
+                FillLayer("lugares-area", FONTE_DE_LUGARES).withProperties(
+                    PropertyFactory.fillColor(COR_DO_LUGAR),
+                    PropertyFactory.fillOpacity(0.07f),
+                ),
+            )
+            carregado.addLayer(
+                LineLayer("lugares-contorno", FONTE_DE_LUGARES).withProperties(
+                    PropertyFactory.lineColor(COR_DO_LUGAR),
+                    PropertyFactory.lineWidth(1.5f),
+                ),
+            )
             carregado.addSource(GeoJsonSource(FONTE))
             carregado.addLayer(
                 SymbolLayer(CAMADA, FONTE).withProperties(
@@ -215,6 +264,7 @@ class FarolMapaPlugin : Plugin() {
                 ),
             )
             estilo = carregado
+            desenharLugares()
             desenharAparelhos()
         }
     }
@@ -243,6 +293,21 @@ class FarolMapaPlugin : Plugin() {
             enquadrado = true
             enquadrar()
         }
+    }
+
+    private fun desenharLugares() {
+        estilo?.getSourceAs<GeoJsonSource>(FONTE_DE_LUGARES)?.setGeoJson(FeatureCollection.fromFeatures(lugares))
+    }
+
+    /** Aproxima o círculo do raio por um polígono; na escala de um bairro a diferença não aparece. */
+    private fun circulo(lat: Double, lon: Double, raioM: Double): Feature {
+        val grausDeLat = raioM / 111_320.0
+        val grausDeLon = grausDeLat / cos(Math.toRadians(lat)).coerceAtLeast(0.01)
+        val pontos = (0..LADOS_DO_CIRCULO).map { indice ->
+            val angulo = 2 * PI * indice / LADOS_DO_CIRCULO
+            Point.fromLngLat(lon + grausDeLon * cos(angulo), lat + grausDeLat * sin(angulo))
+        }
+        return Feature.fromGeometry(Polygon.fromLngLats(listOf(pontos)))
     }
 
     private fun enquadrar() {
@@ -275,6 +340,9 @@ class FarolMapaPlugin : Plugin() {
     companion object {
         private const val FONTE = "aparelhos"
         private const val CAMADA = "aparelhos"
+        private const val FONTE_DE_LUGARES = "lugares"
+        private const val LADOS_DO_CIRCULO = 64
+        private val COR_DO_LUGAR = Color.rgb(138, 138, 138)
 
         // Estilos abertos em tons de cinza, sem chave. Trocar por tiles próprios é decisão de deploy.
         private const val ESTILO_ESCURO = "https://tiles.openfreemap.org/styles/dark"
