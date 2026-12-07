@@ -22,6 +22,11 @@ end
 
 config :farol, FarolWeb.Endpoint, http: [port: String.to_integer(System.get_env("PORT", "4000"))]
 
+# Token provisório da rota de ingestão; só existe em desenvolvimento.
+if config_env() == :dev do
+  config :farol, token_ingestao_dev: System.get_env("INGESTAO_TOKEN_DEV")
+end
+
 if config_env() == :prod do
   database_url =
     System.get_env("DATABASE_URL") ||

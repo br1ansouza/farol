@@ -10,4 +10,10 @@ defmodule FarolWeb.Router do
 
     get "/saude", SaudeController, :show
   end
+
+  scope "/api", FarolWeb do
+    pipe_through [:api, FarolWeb.Plugs.TokenDeDesenvolvimento]
+
+    post "/posicoes", PosicaoController, :create
+  end
 end

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fundo da janela: aparece atrás das barras do sistema e antes da WebView pintar. -->
+    <color name="fundo_da_janela">#FFFFFF</color>
+</resources>

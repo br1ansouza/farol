@@ -21,6 +21,8 @@ config :farol, FarolWeb.Endpoint,
   secret_key_base: "ScoSqJIBUffGSUzKy9mKhlid0uMg5S/rwQkNcbbk/h6DV4aU49jA++WMc8A/fq4p",
   server: false
 
+config :farol, token_ingestao_dev: "token-de-teste-com-pelo-menos-32-caracteres"
+
 # Print only warnings and errors during test
 config :logger, level: :warning
 
