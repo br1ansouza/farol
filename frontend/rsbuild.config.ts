@@ -1,0 +1,70 @@
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from '@rsbuild/core';
+import { pluginReact } from '@rsbuild/plugin-react';
+import { pluginTailwindcss } from '@rsbuild/plugin-tailwindcss';
+
+const rootDir = dirname(fileURLToPath(import.meta.url));
+const WEB_PORT = Number(process.env.WEB_PORT ?? 5173);
+const API_URL = process.env.PUBLIC_API_URL ?? 'http://127.0.0.1:4000';
+const isProd = process.env.NODE_ENV === 'production';
+
+// Só no pacote final: em desenvolvimento o recarregamento do Rsbuild usa
+// WebSocket e estilo embutido, que esta política bloquearia.
+const csp = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "img-src 'self' data: blob:",
+  `connect-src 'self' ${new URL(API_URL).origin}`,
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ');
+
+export default defineConfig({
+  plugins: [pluginReact(), pluginTailwindcss()],
+  resolve: {
+    alias: {
+      '@': resolve(rootDir, 'src'),
+    },
+  },
+  source: {
+    entry: {
+      index: './src/app/main.tsx',
+    },
+    define: {
+      'process.env.PUBLIC_API_URL': JSON.stringify(API_URL),
+    },
+  },
+  output: {
+    // O app roda de dentro do APK; mapa de código não vai junto.
+    sourceMap: !isProd,
+    legalComments: 'none',
+  },
+  html: {
+    template: './src/index.html',
+    title: 'Farol',
+    meta: {
+      viewport: 'width=device-width, initial-scale=1, viewport-fit=cover',
+      'color-scheme': 'dark light',
+      'theme-color': '#000000',
+      referrer: 'no-referrer',
+    },
+    tags: isProd
+      ? [
+          {
+            tag: 'meta',
+            attrs: { 'http-equiv': 'Content-Security-Policy', content: csp },
+            head: true,
+            append: false,
+          },
+        ]
+      : [],
+  },
+  server: {
+    host: '127.0.0.1',
+    port: WEB_PORT,
+    strictPort: true,
+  },
+});
