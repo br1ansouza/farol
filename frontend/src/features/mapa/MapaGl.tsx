@@ -1,0 +1,215 @@
+import 'maplibre-gl/dist/maplibre-gl.css';
+
+import { Map as Instancia, Marker, setWorkerUrl } from 'maplibre-gl';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+
+import { Avatar } from '@/components/Avatar';
+import type { Aparelho } from '@/lib/grupo';
+import { desenhar, FONTE_DE_LUGARES, FONTE_DO_TRACADO, mapa } from '@/lib/mapa';
+
+interface Props {
+  aparelhos: Aparelho[];
+  selecionado: string | null;
+  /** Altura da folha que cobre a base do mapa: o centro útil fica acima dela. */
+  margemInferior: number;
+  aoEscolher: (id: string) => void;
+}
+
+// O mapa desenha em um worker separado. O empacotador copia o arquivo e devolve o endereço dele.
+setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).href);
+
+// Estilos abertos em tons de cinza, sem chave. Trocar por tiles próprios é decisão de publicação.
+const ESTILO_ESCURO = 'https://tiles.openfreemap.org/styles/dark';
+const ESTILO_CLARO = 'https://tiles.openfreemap.org/styles/positron';
+
+const temaEscuro = () => window.matchMedia('(prefers-color-scheme: dark)').matches;
+const estilo = () => (temaEscuro() ? ESTILO_ESCURO : ESTILO_CLARO);
+
+/**
+ * O estilo escuro do provedor deixa as ruas quase da cor do fundo. Aqui elas
+ * ganham contraste, em tons de cinza, sem sair da identidade do app.
+ */
+function realcarRuas(instancia: Instancia) {
+  if (!temaEscuro()) return;
+
+  for (const camada of instancia.getStyle().layers) {
+    const principal = /motorway|trunk|primary/.test(camada.id);
+    if (camada.type === 'line' && /highway|road|street|bridge|tunnel/.test(camada.id)) {
+      if (!/casing|outline/.test(camada.id)) {
+        instancia.setPaintProperty(camada.id, 'line-color', principal ? '#5c5c5c' : '#3d3d3d');
+      }
+    } else if (camada.type === 'symbol') {
+      instancia.setPaintProperty(camada.id, 'text-color', principal ? '#b5b5b5' : '#8a8a8a');
+      instancia.setPaintProperty(camada.id, 'text-halo-color', '#000000');
+    } else if (camada.type === 'fill' && /water/.test(camada.id)) {
+      instancia.setPaintProperty(camada.id, 'fill-color', '#1c2326');
+    }
+  }
+}
+
+/** Lugares por baixo, traçado por cima; os aparelhos são marcadores HTML acima de tudo. */
+function adicionarCamadas(instancia: Instancia) {
+  const cor = temaEscuro() ? '#ffffff' : '#000000';
+  const vazio = { type: 'FeatureCollection' as const, features: [] };
+
+  instancia.addSource(FONTE_DE_LUGARES, { type: 'geojson', data: vazio });
+  instancia.addLayer({
+    id: 'lugares-area',
+    type: 'fill',
+    source: FONTE_DE_LUGARES,
+    paint: { 'fill-color': '#8a8a8a', 'fill-opacity': 0.1 },
+  });
+  instancia.addLayer({
+    id: 'lugares-contorno',
+    type: 'line',
+    source: FONTE_DE_LUGARES,
+    paint: { 'line-color': '#8a8a8a', 'line-width': 1.5 },
+  });
+
+  instancia.addSource(FONTE_DO_TRACADO, { type: 'geojson', data: vazio });
+  instancia.addLayer({
+    id: 'tracado',
+    type: 'line',
+    source: FONTE_DO_TRACADO,
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': cor, 'line-width': 3 },
+  });
+
+  desenhar();
+}
+
+export function MapaGl({ aparelhos, selecionado, margemInferior, aoEscolher }: Props) {
+  const recipiente = useRef<HTMLDivElement>(null);
+  const instancia = useRef<Instancia | null>(null);
+  const marcadores = useRef(new Map<string, Marker>());
+  const enquadrado = useRef(false);
+  // Um elemento por aparelho, criado aqui e preenchido pelo React: o marcador é
+  // um componente comum, estilizado como o resto da interface.
+  const [elementos, setElementos] = useState<Record<string, HTMLElement>>({});
+
+  useEffect(() => {
+    if (!recipiente.current) return;
+
+    const novo = new Instancia({
+      container: recipiente.current,
+      style: estilo(),
+      center: [-47.9, -15.8],
+      zoom: 3,
+      attributionControl: { compact: true },
+      // Mapa simples: sem girar e sem inclinar.
+      dragRotate: false,
+      pitchWithRotate: false,
+      touchPitch: false,
+    });
+    novo.touchZoomRotate.disableRotation();
+    novo.on('style.load', () => {
+      realcarRuas(novo);
+      adicionarCamadas(novo);
+    });
+
+    instancia.current = novo;
+    mapa.registrar(novo);
+
+    const tema = window.matchMedia('(prefers-color-scheme: dark)');
+    const aoMudarTema = () => novo.setStyle(estilo());
+    tema.addEventListener('change', aoMudarTema);
+
+    return () => {
+      tema.removeEventListener('change', aoMudarTema);
+      mapa.registrar(null);
+      marcadores.current.clear();
+      instancia.current = null;
+      novo.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    mapa.definirMargem(margemInferior);
+    // Os créditos do mapa ficam logo acima da folha, não atrás dela.
+    recipiente.current?.style.setProperty('--base-do-mapa', `${margemInferior}px`);
+  }, [margemInferior]);
+
+  // Cria, move e remove os marcadores conforme as posições mudam. Só o que mudou é tocado.
+  useEffect(() => {
+    const alvo = instancia.current;
+    if (!alvo) return;
+
+    const comPosicao = aparelhos.flatMap((a) => (a.estado ? [{ id: a.id, ...a.estado }] : []));
+    const presentes = new Set(comPosicao.map((a) => a.id));
+    let mudouElementos = false;
+    const proximos = { ...elementos };
+
+    for (const [id, marcador] of marcadores.current) {
+      if (!presentes.has(id)) {
+        marcador.remove();
+        marcadores.current.delete(id);
+        delete proximos[id];
+        mudouElementos = true;
+      }
+    }
+
+    for (const { id, lat, lon } of comPosicao) {
+      const existente = marcadores.current.get(id);
+      if (existente) {
+        existente.setLngLat([lon, lat]);
+      } else {
+        const elemento = document.createElement('div');
+        marcadores.current.set(
+          id,
+          new Marker({ element: elemento }).setLngLat([lon, lat]).addTo(alvo),
+        );
+        proximos[id] = elemento;
+        mudouElementos = true;
+      }
+    }
+
+    if (mudouElementos) setElementos(proximos);
+
+    mapa.definirAparelhos(comPosicao.map(({ lat, lon }) => ({ lat, lon })));
+    // Só na primeira vez: depois disso a câmera é de quem está olhando.
+    if (!enquadrado.current && comPosicao.length > 0) {
+      enquadrado.current = true;
+      mapa.enquadrarTodos(false);
+    }
+  }, [aparelhos, elementos]);
+
+  // O selecionado fica por cima dos outros.
+  useEffect(() => {
+    for (const [id, marcador] of marcadores.current) {
+      marcador.getElement().style.zIndex = id === selecionado ? '2' : '1';
+    }
+  }, [selecionado]);
+
+  return (
+    <>
+      {/* A biblioteca troca o position do próprio recipiente; quem ocupa a tela é o pai. */}
+      <div className="absolute inset-0">
+        <div ref={recipiente} className="size-full" />
+      </div>
+      {aparelhos.map((aparelho) => {
+        const elemento = elementos[aparelho.id];
+        return elemento
+          ? createPortal(
+              <button
+                type="button"
+                aria-label={aparelho.nome}
+                aria-pressed={aparelho.id === selecionado}
+                onClick={() => aoEscolher(aparelho.id)}
+                className="marcador flex rounded-full bg-bg p-0.5 shadow-lg ring-1 ring-ink-faint transition-transform duration-150 aria-pressed:scale-125 aria-pressed:ring-2 aria-pressed:ring-ink"
+              >
+                <Avatar
+                  aparelhoId={aparelho.id}
+                  nome={aparelho.nome}
+                  fotoHash={aparelho.foto_hash}
+                  tamanho={40}
+                />
+              </button>,
+              elemento,
+              aparelho.id,
+            )
+          : null;
+      })}
+    </>
+  );
+}

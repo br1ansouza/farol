@@ -56,10 +56,56 @@ body {
   overscroll-behavior: none;
 }
 
-/* Na tela do mapa a página fica transparente: o mapa nativo aparece por trás. */
-html.mapa-visivel,
-html.mapa-visivel body {
-  background: transparent;
+/* Créditos do mapa no tom da interface, não no branco padrão da biblioteca. */
+.maplibregl-ctrl-attrib.maplibregl-compact {
+  background: var(--bg);
+  color: var(--ink-soft);
+}
+
+.maplibregl-ctrl-attrib a {
+  color: var(--ink-soft);
+}
+
+.maplibregl-ctrl-bottom-right,
+.maplibregl-ctrl-bottom-left {
+  bottom: var(--base-do-mapa, 0px);
+}
+
+/* O marcador é um botão comum; a biblioteca só o posiciona. */
+.maplibregl-marker {
+  cursor: pointer;
+}
+
+/* Entradas curtas, só opacidade e deslocamento. */
+@keyframes surgir {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes deslizar {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes pulsar {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.aviso {
+  animation: surgir 180ms ease-out;
+}
+
+.gaveta {
+  animation: deslizar 200ms ease-out;
+}
+
+.pulso {
+  animation: pulsar 1.2s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

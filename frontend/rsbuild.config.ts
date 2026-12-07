@@ -7,6 +7,7 @@ import { pluginTailwindcss } from '@rsbuild/plugin-tailwindcss';
 const rootDir = dirname(fileURLToPath(import.meta.url));
 const WEB_PORT = Number(process.env.WEB_PORT ?? 5173);
 const isProd = process.env.NODE_ENV === 'production';
+const TILES = 'https://tiles.openfreemap.org';
 
 // Só no pacote final: em desenvolvimento o recarregamento do Rsbuild usa
 // WebSocket e estilo embutido, que esta política bloquearia.
@@ -14,10 +15,13 @@ const csp = [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self'",
-  "img-src 'self' data: blob:",
+  `img-src 'self' data: blob: ${TILES}`,
   // O servidor é escolhido por quem usa, então o tempo real aceita qualquer destino com TLS.
-  // Sem TLS, só a própria máquina (desenvolvimento).
-  "connect-src 'self' wss: ws://127.0.0.1:* ws://localhost:*",
+  // Sem TLS, só a própria máquina (desenvolvimento). O mapa baixa estilo e tiles do provedor.
+  `connect-src 'self' wss: ws://127.0.0.1:* ws://localhost:* ${TILES}`,
+  // O mapa desenha em um worker criado a partir de blob.
+  "worker-src 'self' blob:",
+  "child-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",
