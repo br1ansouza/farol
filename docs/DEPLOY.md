@@ -38,6 +38,12 @@ Conferir no ar se o limite de tentativas enxerga o endereço de quem chama: dez 
 erradas seguidas do mesmo aparelho devem responder 429. Se não responderem, o proxy do
 Render não é o último salto de `x-forwarded-for` e `PROXY_CONFIAVEL` precisa de ajuste.
 
+Esse teste sozinho não basta. Se o último salto for um endereço compartilhado (a borda da
+Cloudflare ou o balanceador do Render), o 429 também aparece, só que para todo mundo que
+passa pelo mesmo salto. Logo depois do 429, tente entrar de outra rede (o 4G de um
+celular): tem que passar na primeira tentativa. Se também der 429, a cota por origem está
+contando o proxy, não a pessoa.
+
 ## Em outro lugar
 
 O servidor é uma imagem Docker comum; fora do Render, o que segue basta.
