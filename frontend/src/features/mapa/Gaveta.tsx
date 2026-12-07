@@ -4,7 +4,6 @@ import {
   Download,
   type LucideIcon,
   MapPin,
-  Route,
   Smartphone,
   Users,
   X,
@@ -15,14 +14,7 @@ import { Avatar } from '@/components/Avatar';
 import { Marca } from '@/components/Marca';
 import type { Aparelho } from '@/lib/grupo';
 
-export type Destino =
-  | 'aparelhos'
-  | 'percursos'
-  | 'lugares'
-  | 'grupo'
-  | 'diagnostico'
-  | 'perfil'
-  | 'atualizacao';
+export type Destino = 'aparelhos' | 'lugares' | 'grupo' | 'diagnostico' | 'perfil' | 'atualizacao';
 
 interface Props {
   nomeDoGrupo: string;
@@ -35,7 +27,6 @@ interface Props {
 
 const itens: { destino: Destino; rotulo: string; detalhe: string; icone: LucideIcon }[] = [
   { destino: 'aparelhos', rotulo: 'Aparelhos', detalhe: 'Quem está onde', icone: Smartphone },
-  { destino: 'percursos', rotulo: 'Percursos', detalhe: 'O que cada um percorreu', icone: Route },
   { destino: 'lugares', rotulo: 'Lugares', detalhe: 'Casa, trabalho e outros', icone: MapPin },
   { destino: 'grupo', rotulo: 'Grupo', detalhe: 'Convites, aparelhos e atualização', icone: Users },
   {

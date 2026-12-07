@@ -2,6 +2,7 @@ import { ArrowRight, BatteryMedium, History, MessageCircle, X } from 'lucide-rea
 import { useState } from 'react';
 
 import { Avatar } from '@/components/Avatar';
+import { FolhaDePercursos } from '@/features/percursos/FolhaDePercursos';
 import { mensagemDe } from '@/lib/acesso';
 import { distancia, duracao, haQuanto, quandoFoi, situacao, velocidade } from '@/lib/estado';
 import { type Aparelho, buscarTracado, type Percurso } from '@/lib/grupo';
@@ -10,8 +11,8 @@ import { mapa } from '@/lib/mapa';
 interface Props {
   aparelho: Aparelho;
   agora: number;
-  /** O percurso mais recente deste aparelho, se houver. */
-  ultimoPercurso?: Percurso;
+  /** Os percursos deste aparelho, do mais recente para o mais antigo. */
+  percursos: Percurso[];
   aoFechar: () => void;
   aoVerHistorico: () => void;
   aoMandarRecado: () => void;
@@ -21,14 +22,16 @@ interface Props {
 export function CartaoDoAparelho({
   aparelho,
   agora,
-  ultimoPercurso,
+  percursos,
   aoFechar,
   aoVerHistorico,
   aoMandarRecado,
 }: Props) {
   const { titulo, detalhe } = situacao(aparelho.estado, agora, aparelho.pausado);
   const estado = aparelho.estado;
+  const [ultimoPercurso, ...anteriores] = percursos;
   const [noMapa, setNoMapa] = useState(false);
+  const [verAnteriores, setVerAnteriores] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
   const alternarPercurso = async (percurso: Percurso) => {
@@ -117,6 +120,26 @@ export function CartaoDoAparelho({
             <Numero valor={velocidade(ultimoPercurso.velocidade_maxima_ms)} rotulo="Máxima" />
           </span>
         </button>
+      )}
+
+      {anteriores.length > 0 && (
+        <>
+          <button
+            type="button"
+            aria-expanded={verAnteriores}
+            onClick={() => setVerAnteriores(!verAnteriores)}
+            className="-my-2 min-h-12 text-left text-caption text-ink-soft active:opacity-70"
+          >
+            {verAnteriores
+              ? 'Esconder percursos anteriores'
+              : `Ver percursos anteriores (${anteriores.length})`}
+          </button>
+          {verAnteriores && (
+            <div className="max-h-[32dvh] overflow-y-auto">
+              <FolhaDePercursos percursos={anteriores} aparelhos={[aparelho]} />
+            </div>
+          )}
+        </>
       )}
 
       {erro && (
