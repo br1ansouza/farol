@@ -39,11 +39,12 @@
             android:exported="false"
             android:foregroundServiceType="location" />
 
-        <!-- Exportado só para o sistema entregar o boot; as demais ações chegam por
+        <!-- Não exportado: outro app não consegue mandar posição ou atividade forjada.
+             O sistema entrega o boot assim mesmo, e as demais ações chegam por
              PendingIntent do próprio app. -->
         <receiver
             android:name=".localizacao.ReceptorDeEventos"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />

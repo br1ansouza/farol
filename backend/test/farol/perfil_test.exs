@@ -64,7 +64,7 @@ defmodule Farol.PerfilTest do
 
       assert :error = Imagem.processar("<html><body>oi</body></html>")
       assert :error = Imagem.processar(:crypto.strong_rand_bytes(1_000))
-      assert :error = Imagem.processar(:binary.copy(<<0>>, 200_001))
+      assert :error = Imagem.processar(:binary.copy(<<0>>, 180_001))
 
       {:ok, gif} =
         Operation.black(10, 10) |> then(fn {:ok, i} -> Image.write_to_buffer(i, ".gif") end)
@@ -75,7 +75,7 @@ defmodule Farol.PerfilTest do
       {:ok, bomba} =
         Operation.black(9_000, 9_000) |> then(fn {:ok, i} -> Image.write_to_buffer(i, ".png") end)
 
-      assert byte_size(bomba) < 200_000
+      assert byte_size(bomba) < 180_000
       assert :error = Imagem.processar(bomba)
     end
   end

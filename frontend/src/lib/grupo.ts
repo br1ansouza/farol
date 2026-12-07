@@ -47,8 +47,9 @@ export interface Evento {
 
 const CACHE = 'farol:grupo';
 
-// Último estado conhecido, para o app abrir mostrando algo na hora.
-// Guarda só nomes; credencial nenhuma passa pela WebView.
+// Último estado conhecido (nomes e última posição de cada aparelho), para o app
+// abrir mostrando algo na hora. Fica no armazenamento privado da WebView e é
+// apagado ao sair do grupo. Credencial nenhuma passa por aqui.
 export function grupoEmCache(): Grupo | null {
   try {
     const texto = localStorage.getItem(CACHE);

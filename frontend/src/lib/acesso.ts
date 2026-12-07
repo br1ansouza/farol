@@ -111,6 +111,33 @@ export function lerConvite(texto: string): Partial<Convite> {
 
   return {
     chave: /^[A-Za-z0-9_-]{43}$/.test(chave) ? chave : undefined,
-    servidor: /^https?:\/\/[^\s/?#]+(:\d+)?$/.test(servidor) ? servidor : undefined,
+    servidor: servidorValido(servidor) ? servidor : undefined,
   };
+}
+
+/**
+ * Só esquema, host e porta. Usuário embutido (`https://nome-conhecido@outro.host`),
+ * caminho, consulta e fragmento são recusados: serviriam para disfarçar o destino.
+ */
+export function servidorValido(texto: string): boolean {
+  let endereco: URL;
+  try {
+    endereco = new URL(texto);
+  } catch {
+    return false;
+  }
+  return (
+    (endereco.protocol === 'https:' || endereco.protocol === 'http:') &&
+    endereco.username === '' &&
+    endereco.password === '' &&
+    endereco.pathname === '/' &&
+    endereco.search === '' &&
+    endereco.hash === '' &&
+    !texto.endsWith('/')
+  );
+}
+
+/** O host para onde este aparelho vai mandar a localização, para mostrar antes de entrar. */
+export function hostDe(servidor: string): string | null {
+  return servidorValido(servidor) ? new URL(servidor).host : null;
 }

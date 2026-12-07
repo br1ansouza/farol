@@ -4,7 +4,7 @@ import { Botao } from '@/components/Botao';
 import { Campo } from '@/components/Campo';
 import { Marca } from '@/components/Marca';
 import { Aviso, Tela } from '@/components/Tela';
-import { acesso, lerConvite, mensagemDe } from '@/lib/acesso';
+import { acesso, hostDe, lerConvite, mensagemDe } from '@/lib/acesso';
 
 type Modo = 'escolha' | 'entrar' | 'criar';
 
@@ -110,6 +110,13 @@ function Entrar({
           ajuda="Vem preenchido quando você cola o link do convite."
           required
         />
+        {hostDe(servidor.trim()) && (
+          <p className="rounded-lg border border-hairline px-4 py-3 text-body text-ink-soft">
+            Este aparelho vai enviar a localização para{' '}
+            <strong className="break-all font-medium text-ink">{hostDe(servidor.trim())}</strong>.
+            Só entre se reconhecer esse endereço.
+          </p>
+        )}
         <Campo
           rotulo="Nome deste aparelho"
           value={nome}

@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import dev.br1ansouza.farol.localizacao.Armazem
 import java.net.HttpURLConnection
+import java.net.URI
+import java.net.URISyntaxException
 import java.net.URL
 import java.security.MessageDigest
 
@@ -16,10 +18,25 @@ data class Resposta(val status: Int, val corpo: String)
 object Api {
     private const val LIMITE_DA_RESPOSTA = 1_000_000
 
-    /** Fora do build de depuração, só https. */
+    /**
+     * Só esquema, host e porta. Usuário embutido (`https://nome-conhecido@outro.host`),
+     * caminho, consulta e fragmento são recusados: serviriam para disfarçar o destino.
+     * Fora do build de depuração, só https.
+     */
     fun enderecoAceito(context: Context, url: String): Boolean {
         val depuravel = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
-        return url.startsWith("https://") || (depuravel && url.startsWith("http://"))
+        val endereco = try {
+            URI(url)
+        } catch (_: URISyntaxException) {
+            return false
+        }
+        val esquemaAceito = endereco.scheme == "https" || (depuravel && endereco.scheme == "http")
+        return esquemaAceito &&
+            !endereco.host.isNullOrBlank() &&
+            endereco.userInfo == null &&
+            endereco.path.isNullOrEmpty() &&
+            endereco.query == null &&
+            endereco.fragment == null
     }
 
     /** Requisição assinada pelo aparelho. Exige que ele já tenha entrado em um grupo. */

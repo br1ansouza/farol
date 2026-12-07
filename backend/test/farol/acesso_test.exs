@@ -50,6 +50,15 @@ defmodule Farol.AcessoTest do
                Acesso.criar_grupo(segredo(), "X", aparelho_novo(), origem)
     end
 
+    test "chave pública já usada em outro grupo é recusada sem criar o grupo" do
+      {_privada, publica} = nova_chave_de_aparelho()
+      repetido = %{"nome" => "X", "chave_publica" => publica}
+      {:ok, _} = Acesso.criar_grupo(segredo(), "Primeiro", repetido, ip())
+
+      assert {:error, :invalido} = Acesso.criar_grupo(segredo(), "Segundo", repetido, ip())
+      assert Repo.aggregate(Grupo, :count) == 1
+    end
+
     test "recusa chave pública que não é P-256" do
       invalido = %{"nome" => "X", "chave_publica" => Base.encode64(:crypto.strong_rand_bytes(91))}
 
@@ -111,6 +120,35 @@ defmodule Farol.AcessoTest do
       assert {:error, :recusado} = Acesso.entrar(chave, repetido, ip())
     end
 
+    test "lixo vindo de muitos endereços não tranca a entrada de quem tem a chave" do
+      %{chave: chave} = grupo_fixture()
+
+      for n <- 1..250,
+          do: Acesso.entrar("errada", aparelho_novo(), {10, 0, div(n, 250), rem(n, 250)})
+
+      assert {:ok, _} = Acesso.entrar(chave, aparelho_novo(), ip())
+    end
+
+    test "muitas chaves bem formadas e erradas travam a entrada de todo mundo por um tempo" do
+      %{chave: chave} = grupo_fixture()
+      adivinhada = String.duplicate("a", 43)
+
+      for n <- 1..200,
+          do: Acesso.entrar(adivinhada, aparelho_novo(), {10, 1, div(n, 250), rem(n, 250)})
+
+      assert {:error, :muitas_tentativas} = Acesso.entrar(chave, aparelho_novo(), ip())
+    end
+
+    test "endereços do mesmo prefixo ipv6 contam juntos" do
+      %{chave: chave} = grupo_fixture()
+
+      for n <- 1..10,
+          do: Acesso.entrar("errada", aparelho_novo(), {0x2001, 0xDB8, 1, 2, 0, 0, 0, n})
+
+      assert {:error, :muitas_tentativas} =
+               Acesso.entrar(chave, aparelho_novo(), {0x2001, 0xDB8, 1, 2, 9, 9, 9, 9})
+    end
+
     test "limita força bruta por ip" do
       %{chave: chave} = grupo_fixture()
       origem = ip()
@@ -130,6 +168,28 @@ defmodule Farol.AcessoTest do
 
       assert [%{tipo: "aparelho_removido", nome_do_aparelho: "Segundo"} | _] =
                Acesso.eventos(primeiro)
+    end
+
+    test "remover outro aparelho invalida a chave e tranca o grupo" do
+      %{aparelho: primeiro, chave: chave} = grupo_fixture()
+      %{aparelho: segundo} = entrar_fixture(chave)
+
+      # Antes de ser removido, o segundo gera um convite que só ele conhece.
+      {:ok, chave_do_segundo} = Acesso.trocar_chave(segundo)
+      :ok = Acesso.remover_aparelho(primeiro, segundo.id)
+
+      assert {:error, :recusado} = Acesso.entrar(chave, aparelho_novo(), ip())
+      assert {:error, :recusado} = Acesso.entrar(chave_do_segundo, aparelho_novo(), ip())
+      refute Acesso.grupo_de(primeiro).aceita_novos
+    end
+
+    test "sair por conta própria não mexe na chave do grupo" do
+      %{chave: chave} = grupo_fixture()
+      %{aparelho: segundo} = entrar_fixture(chave)
+
+      :ok = Acesso.remover_aparelho(segundo, segundo.id)
+
+      assert {:ok, _} = Acesso.entrar(chave, aparelho_novo(), ip())
     end
 
     test "aparelho de outro grupo responde como inexistente" do
@@ -156,8 +216,18 @@ defmodule Farol.AcessoTest do
   describe "Nome.limpar/1" do
     test "aceita emoji e conta grafemas" do
       assert {:ok, "Brian 👨‍👩‍👧 / tablet"} = Nome.limpar("  Brian 👨‍👩‍👧 /  tablet ")
-      assert {:ok, _} = Nome.limpar(String.duplicate("👨‍👩‍👧", 40))
+      assert {:ok, _} = Nome.limpar(String.duplicate("😀", 40))
+      # Quarenta emojis compostos passam de 700 bytes: cabem em grafemas, não no teto de bytes.
+      assert :error = Nome.limpar(String.duplicate("👨‍👩‍👧", 40))
       assert :error = Nome.limpar(String.duplicate("a", 41))
+    end
+
+    test "recusa nome com poucas letras e muitas marcas empilhadas" do
+      empilhado = String.duplicate("a" <> String.duplicate("\u0301", 50), 40)
+      assert String.length(empilhado) == 40
+
+      assert :error = Nome.limpar(empilhado)
+      assert :error = Nome.limpar(String.duplicate("a", 5_000))
     end
 
     test "remove controle e direção de texto, recusa vazio" do

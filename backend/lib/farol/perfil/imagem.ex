@@ -7,7 +7,8 @@ defmodule Farol.Perfil.Imagem do
 
   alias Vix.Vips.{Image, Operation}
 
-  @tamanho_maximo 200_000
+  # Em base64 dentro do JSON isto ainda cabe no teto do corpo da requisição.
+  @tamanho_maximo 180_000
   @lado_maximo 4_096
   @carregadores ~w(jpegload_buffer pngload_buffer webpload_buffer)
   @lado_pequena 96
@@ -16,7 +17,8 @@ defmodule Farol.Perfil.Imagem do
   @spec processar(binary()) ::
           {:ok, %{pequena: binary(), media: binary(), hash: String.t()}} | :error
   def processar(bytes) when is_binary(bytes) and byte_size(bytes) <= @tamanho_maximo do
-    with {:ok, imagem} <- Image.new_from_buffer(bytes),
+    with true <- formato_aceito?(bytes),
+         {:ok, imagem} <- Image.new_from_buffer(bytes),
          # O tipo vem do conteúdo, não do que o cliente declarou.
          {:ok, carregador} when carregador in @carregadores <-
            Image.header_value(imagem, "vips-loader"),
@@ -34,6 +36,14 @@ defmodule Farol.Perfil.Imagem do
   end
 
   def processar(_), do: :error
+
+  # Assinatura do arquivo conferida aqui, antes de entregar os bytes ao libvips:
+  # o que não for JPEG, PNG ou WebP não chega nem a ter o cabeçalho interpretado
+  # (SVG, por exemplo, faria a biblioteca ler o XML inteiro).
+  defp formato_aceito?(<<0xFF, 0xD8, 0xFF, _::binary>>), do: true
+  defp formato_aceito?(<<0x89, "PNG\r\n", 0x1A, "\n", _::binary>>), do: true
+  defp formato_aceito?(<<"RIFF", _tamanho::32, "WEBP", _::binary>>), do: true
+  defp formato_aceito?(_), do: false
 
   defp recodificar(bytes, lado) do
     with {:ok, miniatura} <-

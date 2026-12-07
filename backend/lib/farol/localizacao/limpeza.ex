@@ -1,14 +1,15 @@
 defmodule Farol.Localizacao.Limpeza do
   @moduledoc """
   Apaga, uma vez por dia, o que passou do prazo de histórico: posições,
-  percursos e eventos do grupo. Nada de localização fica guardado além disso.
+  percursos, eventos do grupo e o último estado de aparelhos que pararam de
+  enviar. Nada de localização fica guardado no servidor além disso.
   """
 
   use GenServer
 
   import Ecto.Query
 
-  alias Farol.Acesso.Evento
+  alias Farol.Acesso.{Aparelho, Evento}
   alias Farol.Localizacao.Posicao
   alias Farol.Percursos.Percurso
   alias Farol.Repo
@@ -34,7 +35,22 @@ defmodule Farol.Localizacao.Limpeza do
     {percursos, _} = Repo.delete_all(from p in Percurso, where: p.ultima_posicao_em < ^limite)
     {eventos, _} = Repo.delete_all(from e in Evento, where: e.inserted_at < ^limite)
 
-    %{posicoes: posicoes, percursos: percursos, eventos: eventos}
+    # Aparelho que parou de enviar não fica com a última coordenada guardada para sempre.
+    {estados, _} =
+      Repo.update_all(from(a in Aparelho, where: a.visto_em < ^limite),
+        set: [
+          visto_em: nil,
+          ultima_lat: nil,
+          ultima_lon: nil,
+          ultima_precisao_m: nil,
+          ultima_velocidade_ms: nil,
+          ultimo_estado: nil,
+          ultima_bateria: nil,
+          lugar_id: nil
+        ]
+      )
+
+    %{posicoes: posicoes, percursos: percursos, eventos: eventos, estados: estados}
   end
 
   @doc "Tamanho em disco das tabelas que crescem com o uso, em bytes."

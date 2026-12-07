@@ -5,7 +5,6 @@ defmodule Farol.Perfil do
 
   import Ecto.Query
 
-  alias Ecto.Multi
   alias Farol.Acesso.{Aparelho, Limite, Nome}
   alias Farol.Perfil.{Foto, Imagem}
   alias Farol.Repo
@@ -31,15 +30,16 @@ defmodule Farol.Perfil do
              {:error, :muitas_tentativas},
          {:ok, %{pequena: pequena, media: media, hash: hash}} <- Imagem.processar(bytes) do
       {:ok, _} =
-        Multi.new()
-        |> Multi.insert(:foto, %Foto{aparelho_id: aparelho.id, pequena: pequena, media: media},
-          on_conflict: {:replace, [:pequena, :media, :updated_at]},
-          conflict_target: :aparelho_id
-        )
-        |> Multi.update_all(:aparelho, from(a in Aparelho, where: a.id == ^aparelho.id),
-          set: [foto_hash: hash]
-        )
-        |> Repo.transaction()
+        Repo.transaction(fn ->
+          Repo.insert!(%Foto{aparelho_id: aparelho.id, pequena: pequena, media: media},
+            on_conflict: {:replace, [:pequena, :media, :updated_at]},
+            conflict_target: :aparelho_id
+          )
+
+          Repo.update_all(from(a in Aparelho, where: a.id == ^aparelho.id),
+            set: [foto_hash: hash]
+          )
+        end)
 
       {:ok, hash}
     else
@@ -50,12 +50,10 @@ defmodule Farol.Perfil do
 
   def remover_foto(%Aparelho{} = aparelho) do
     {:ok, _} =
-      Multi.new()
-      |> Multi.delete_all(:foto, from(f in Foto, where: f.aparelho_id == ^aparelho.id))
-      |> Multi.update_all(:aparelho, from(a in Aparelho, where: a.id == ^aparelho.id),
-        set: [foto_hash: nil]
-      )
-      |> Repo.transaction()
+      Repo.transaction(fn ->
+        Repo.delete_all(from f in Foto, where: f.aparelho_id == ^aparelho.id)
+        Repo.update_all(from(a in Aparelho, where: a.id == ^aparelho.id), set: [foto_hash: nil])
+      end)
 
     :ok
   end

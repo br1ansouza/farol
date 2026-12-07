@@ -39,6 +39,14 @@ defmodule FarolWeb.GrupoChannelTest do
     assert :error = connect(AparelhoSocket, %{"token" => token})
   end
 
+  test "o token do socket abre uma conexão só" do
+    %{aparelho: aparelho} = grupo_fixture()
+    token = AparelhoSocket.token_para(aparelho)
+
+    assert {:ok, _} = connect(AparelhoSocket, %{"token" => token})
+    assert :error = connect(AparelhoSocket, %{"token" => token})
+  end
+
   test "aparelho só entra no tópico do próprio grupo" do
     %{aparelho: de_a} = grupo_fixture("A")
     %{aparelho: de_b} = grupo_fixture("B")

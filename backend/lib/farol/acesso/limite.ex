@@ -22,10 +22,30 @@ defmodule Farol.Acesso.Limite do
     :ets.update_counter(@tabela, {chave, janela}, {2, 1}, {{chave, janela}, 0, expira}) <= maximo
   end
 
-  @doc "Verdadeiro só na primeira vez que a assinatura aparece dentro da validade dela."
-  @spec primeira_vez?(binary(), pos_integer()) :: boolean()
-  def primeira_vez?(assinatura, validade_s) do
-    :ets.insert_new(@vistas, {assinatura, System.os_time(:second) + validade_s})
+  @doc "Conta uma ocorrência sem decidir nada. Usado para falhas que só bloqueiam em conjunto."
+  @spec registrar(term(), pos_integer()) :: :ok
+  def registrar(chave, janela_s) do
+    janela = div(System.os_time(:second), janela_s)
+    expira = (janela + 1) * janela_s
+    :ets.update_counter(@tabela, {chave, janela}, {2, 1}, {{chave, janela}, 0, expira})
+    :ok
+  end
+
+  @doc "Diz se as ocorrências registradas na janela atual já chegaram ao máximo, sem contar mais uma."
+  @spec bloqueado?(term(), pos_integer(), pos_integer()) :: boolean()
+  def bloqueado?(chave, maximo, janela_s) do
+    janela = div(System.os_time(:second), janela_s)
+
+    case :ets.lookup(@tabela, {chave, janela}) do
+      [{_, contagem, _}] -> contagem >= maximo
+      [] -> false
+    end
+  end
+
+  @doc "Verdadeiro só na primeira vez que o identificador aparece dentro da validade dele."
+  @spec primeira_vez?(term(), pos_integer()) :: boolean()
+  def primeira_vez?(identificador, validade_s) do
+    :ets.insert_new(@vistas, {identificador, System.os_time(:second) + validade_s})
   end
 
   def zerar do

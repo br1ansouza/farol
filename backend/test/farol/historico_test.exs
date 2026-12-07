@@ -63,13 +63,32 @@ defmodule Farol.HistoricoTest do
 
     # Dois dias depois, a viagem de nove dias atrás passou dos dez dias.
     depois = DateTime.add(agora, 2 * 86_400, :second)
-    assert %{posicoes: 62, percursos: 1, eventos: 0} = Limpeza.executar(depois)
+    assert %{posicoes: 62, percursos: 1, eventos: 0, estados: 0} = Limpeza.executar(depois)
 
     assert Repo.aggregate(Posicao, :count) == 62
     assert length(Percursos.listar(aparelho)) == 1
     assert [_] = Acesso.eventos(aparelho)
 
     assert %{posicoes: 0, percursos: 0, eventos: 0} = Limpeza.executar(depois)
+  end
+
+  test "aparelho que parou de enviar perde a última coordenada guardada" do
+    %{aparelho: aparelho} = grupo_fixture()
+
+    {:ok, _} =
+      Localizacao.registrar_lote(
+        aparelho.id,
+        viagem(DateTime.add(DateTime.utc_now(), -3600, :second))
+      )
+
+    assert %{aparelhos: [%{ultima_lat: lat}]} = Acesso.grupo_de(aparelho)
+    assert is_float(lat)
+
+    assert %{estados: 1} =
+             Limpeza.executar(DateTime.add(DateTime.utc_now(), 11 * 86_400, :second))
+
+    assert %{aparelhos: [%{ultima_lat: nil, visto_em: nil, lugar_id: nil}]} =
+             Acesso.grupo_de(aparelho)
   end
 
   test "o prazo nunca fica abaixo de sete dias" do
