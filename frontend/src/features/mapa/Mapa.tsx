@@ -199,7 +199,7 @@ export function Mapa({ servidor, aoSairDoGrupo, aoAbrirGrupo, aoAbrirDiagnostico
       />
 
       {/* Flutuam sobre o mapa: menu de um lado, controles do mapa do outro. */}
-      <div className="pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top)+12px)] flex flex-col gap-3 px-4">
+      <div className="pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top)+12px)] z-10 flex flex-col gap-3 px-4">
         <div className="flex items-start justify-between">
           <BotaoDoMapa rotulo="Abrir menu" aoTocar={() => setMenu(true)}>
             <Menu size={22} aria-hidden="true" />
@@ -227,7 +227,7 @@ export function Mapa({ servidor, aoSairDoGrupo, aoAbrirGrupo, aoAbrirDiagnostico
         <span
           aria-hidden="true"
           style={{ top: `calc((100% - ${alturaDaFolhaPx}px) / 2)` }}
-          className="pointer-events-none absolute left-1/2 size-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-ink"
+          className="pointer-events-none absolute left-1/2 z-10 size-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-ink bg-bg/60"
         >
           <span className="absolute top-1/2 left-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink" />
         </span>
