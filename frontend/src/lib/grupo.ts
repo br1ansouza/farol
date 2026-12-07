@@ -82,6 +82,8 @@ export const removerFoto = () => api<void>('DELETE', '/api/perfil/foto');
 export const buscarLugares = async () =>
   (await api<{ lugares: Lugar[] }>('GET', '/api/lugares')).lugares;
 export const criarLugar = (lugar: Omit<Lugar, 'id'>) => api<Lugar>('POST', '/api/lugares', lugar);
+export const atualizarLugar = (id: string, lugar: Omit<Lugar, 'id'>) =>
+  api<Lugar>('PUT', `/api/lugares/${id}`, lugar);
 export const removerLugar = (id: string) => api<void>('DELETE', `/api/lugares/${id}`);
 export interface Percurso {
   id: string;
