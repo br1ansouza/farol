@@ -26,6 +26,9 @@ config :logger, :default_formatter,
   format: "$time $metadata[$level] $message\n",
   metadata: [:request_id]
 
+# Coordenada e credencial nunca aparecem no log de parâmetros.
+config :phoenix, :filter_parameters, ["posicoes", "lat", "lon", "token", "chave", "authorization"]
+
 # Use Jason for JSON parsing in Phoenix
 config :phoenix, :json_library, Jason
 
