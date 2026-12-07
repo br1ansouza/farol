@@ -216,7 +216,7 @@ export function Mapa({ servidor, aoSairDoGrupo, aoAbrirGrupo }: Props) {
           </button>
         </header>
 
-        <nav className="flex gap-1 px-2">
+        <nav className="flex gap-1 overflow-x-auto px-2">
           {abas.map(({ aba: qual, rotulo }) => (
             <button
               key={qual}
@@ -227,7 +227,7 @@ export function Mapa({ servidor, aoSairDoGrupo, aoAbrirGrupo }: Props) {
                 setCriandoLugar(false);
                 setHistoricoDe(null);
               }}
-              className="min-h-12 px-3 text-body text-ink-faint active:opacity-70 aria-pressed:text-ink"
+              className="min-h-12 shrink-0 px-3 text-body text-ink-faint active:opacity-70 aria-pressed:text-ink"
             >
               {rotulo}
             </button>
@@ -282,7 +282,8 @@ export function Mapa({ servidor, aoSairDoGrupo, aoAbrirGrupo }: Props) {
                       {aparelho.nome}
                       {aparelho.este && <span className="text-ink-faint"> · você</span>}
                     </span>
-                    <span className="block truncate text-caption text-ink-soft">
+                    {/* Duas linhas: com a fonte do sistema aumentada o estado não cabe em uma. */}
+                    <span className="line-clamp-2 text-caption text-ink-soft">
                       {descrever(aparelho.estado, agora)}
                     </span>
                   </span>
