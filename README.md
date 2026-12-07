@@ -26,7 +26,7 @@ Não tem anúncio, analytics, push nem pop-up. A única notificação é a do An
 ```
 Android (APK)
 ├── Interface em React, dentro da WebView do Capacitor
-├── Mapa nativo (MapLibre Native) desenhado atrás da WebView
+├── Mapa em MapLibre GL JS
 └── Kotlin
     ├── localização: cerca + reconhecimento de atividade, GPS só em percurso
     ├── fila local e envio em lote, sem depender da WebView
@@ -50,7 +50,7 @@ A decisão do que ligar fica numa máquina de estados em Kotlin puro, sem nada d
 
 ### Mapa
 
-O mapa é nativo, não WebGL dentro da WebView: em aparelho fraco é mais fluido e gasta menos. A interface fica transparente na área do mapa e entrega os toques dali pra ele. Fora da tela do mapa, nada é renderizado.
+MapLibre GL JS, todo em TypeScript, como no TrackRide. Cada aparelho é um marcador HTML com a foto ou a inicial; tocar aproxima o mapa e mostra a velocidade, ou onde a pessoa está e há quanto tempo. O estilo é em tons de cinza, com o contraste das ruas ajustado no próprio código.
 
 ### Acesso
 
@@ -106,12 +106,12 @@ cd frontend/android && ./gradlew testDebugUnitTest       # máquina de estados
 
 ## Publicar
 
-O servidor é uma imagem Docker; o passo a passo e as variáveis estão em [docs/DEPLOY.md](docs/DEPLOY.md).
+O servidor roda no Render, em Docker, com o banco no Neon, tudo em plano gratuito, como no TrackRide. O passo a passo e as variáveis estão em [docs/DEPLOY.md](docs/DEPLOY.md). O plano gratuito dorme sem uso; o app avisa "Ligando o servidor" e tenta de novo sozinho.
 
 O APK de release é montado e assinado no GitHub Actions a cada push na `main` e fica na release [`apk-latest`](https://github.com/br1ansouza/farol/releases/tag/apk-latest). Depois de instalado uma vez, o próprio app procura e instala as versões seguintes.
 
 ## O que ainda falta
 
 - Medir a bateria em um dia de uso num aparelho de entrada. Sem esse número a parte de localização não está concluída.
-- Publicar o servidor.
+- Publicar o servidor no Render e criar o banco no Neon (o blueprint está pronto).
 - Tiles do mapa próprios. Hoje vêm do OpenFreeMap, que enxerga quais regiões são baixadas.
