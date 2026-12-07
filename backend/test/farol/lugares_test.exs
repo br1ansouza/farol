@@ -1,0 +1,110 @@
+defmodule Farol.LugaresTest do
+  use Farol.DataCase, async: true
+
+  import Farol.AcessoFixtures
+
+  alias Farol.Acesso
+  alias Farol.Localizacao
+  alias Farol.Lugares
+
+  # Coordenadas inventadas, no meio do Atlântico. 0,001 grau de latitude ≈ 111 m.
+  @casa %{"nome" => "Casa 🏠", "lat" => -30.5, "lon" => -20.25, "raio_m" => 150}
+
+  defp posicao(lat, extra \\ %{}) do
+    Map.merge(
+      %{
+        "id" => Ecto.UUID.generate(),
+        "registrada_em" => DateTime.utc_now() |> DateTime.to_iso8601(),
+        "lat" => lat,
+        "lon" => -20.25,
+        "precisao_m" => 10.0,
+        "estado" => "parado"
+      },
+      extra
+    )
+  end
+
+  defp lugar_de(aparelho) do
+    [%{lugar: lugar}] = Enum.filter(Acesso.grupo_de(aparelho).aparelhos, &(&1.id == aparelho.id))
+    lugar && lugar.nome
+  end
+
+  test "cria, lista, atualiza e remove lugares do grupo" do
+    %{aparelho: aparelho} = grupo_fixture()
+
+    assert {:ok, casa} = Lugares.criar(aparelho, @casa)
+    assert [%{nome: "Casa 🏠", raio_m: 150}] = Lugares.listar(aparelho)
+
+    assert {:ok, %{nome: "Lar", raio_m: 300}} =
+             Lugares.atualizar(aparelho, casa.id, %{@casa | "nome" => "Lar", "raio_m" => 300})
+
+    assert :ok = Lugares.remover(aparelho, casa.id)
+    assert Lugares.listar(aparelho) == []
+  end
+
+  test "recusa coordenada, raio e nome inválidos" do
+    %{aparelho: aparelho} = grupo_fixture()
+
+    assert {:error, :invalido} = Lugares.criar(aparelho, %{@casa | "lat" => 91})
+    assert {:error, :invalido} = Lugares.criar(aparelho, %{@casa | "raio_m" => 10})
+    assert {:error, :invalido} = Lugares.criar(aparelho, %{@casa | "raio_m" => 50_000})
+    assert {:error, :invalido} = Lugares.criar(aparelho, %{@casa | "nome" => ""})
+    assert {:error, :invalido} = Lugares.criar(aparelho, %{"nome" => "X"})
+  end
+
+  test "um grupo não vê, não edita e não remove lugar de outro" do
+    %{aparelho: de_a} = grupo_fixture("A")
+    %{aparelho: de_b} = grupo_fixture("B")
+    {:ok, casa_de_b} = Lugares.criar(de_b, @casa)
+
+    assert Lugares.listar(de_a) == []
+    assert {:error, :nao_encontrado} = Lugares.atualizar(de_a, casa_de_b.id, @casa)
+    assert {:error, :nao_encontrado} = Lugares.remover(de_a, casa_de_b.id)
+    assert [_] = Lugares.listar(de_b)
+  end
+
+  test "o estado do aparelho diz em que lugar ele está" do
+    %{aparelho: aparelho} = grupo_fixture()
+    {:ok, _} = Lugares.criar(aparelho, @casa)
+
+    {:ok, _} = Localizacao.registrar_lote(aparelho.id, [posicao(-30.5005)])
+    assert lugar_de(aparelho) == "Casa 🏠"
+
+    depois = DateTime.utc_now() |> DateTime.add(5, :second) |> DateTime.to_iso8601()
+
+    {:ok, _} =
+      Localizacao.registrar_lote(aparelho.id, [posicao(-30.51, %{"registrada_em" => depois})])
+
+    assert lugar_de(aparelho) == nil
+  end
+
+  test "lugar de outro grupo no mesmo ponto não aparece no estado" do
+    %{aparelho: de_a} = grupo_fixture("A")
+    %{aparelho: de_b} = grupo_fixture("B")
+    {:ok, _} = Lugares.criar(de_b, @casa)
+
+    {:ok, _} = Localizacao.registrar_lote(de_a.id, [posicao(-30.5)])
+
+    assert lugar_de(de_a) == nil
+  end
+
+  test "com dois lugares no mesmo ponto vence o de menor raio" do
+    %{aparelho: aparelho} = grupo_fixture()
+    {:ok, _} = Lugares.criar(aparelho, %{@casa | "nome" => "Bairro", "raio_m" => 1_000})
+    {:ok, _} = Lugares.criar(aparelho, @casa)
+
+    {:ok, _} = Localizacao.registrar_lote(aparelho.id, [posicao(-30.5)])
+
+    assert lugar_de(aparelho) == "Casa 🏠"
+  end
+
+  test "criar um lugar onde o aparelho já está atualiza o estado na hora" do
+    %{aparelho: aparelho} = grupo_fixture()
+    {:ok, _} = Localizacao.registrar_lote(aparelho.id, [posicao(-30.5)])
+    assert lugar_de(aparelho) == nil
+
+    {:ok, _} = Lugares.criar(aparelho, @casa)
+
+    assert lugar_de(aparelho) == "Casa 🏠"
+  end
+end

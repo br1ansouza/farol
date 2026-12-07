@@ -27,5 +27,6 @@ export function descrever(estado: EstadoDoAparelho | null, agora = Date.now()): 
     const kmh = estado.velocidade_ms === null ? null : Math.round(estado.velocidade_ms * 3.6);
     return `${kmh === null ? 'Em movimento' : `Em movimento, ${kmh} km/h`} · ${visto}`;
   }
-  return `${estado.estado === 'andando' ? 'Andando' : 'Parado'} · ${visto}`;
+  const onde = estado.lugar ? ` em ${estado.lugar}` : '';
+  return `${estado.estado === 'andando' ? 'Andando' : 'Parado'}${onde} · ${visto}`;
 }

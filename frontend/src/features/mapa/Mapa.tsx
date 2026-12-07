@@ -2,9 +2,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Avatar } from '@/components/Avatar';
 import { Aviso } from '@/components/Tela';
+import { FolhaDeLugares } from '@/features/lugares/FolhaDeLugares';
 import { acesso, ForaDoGrupo, mensagemDe } from '@/lib/acesso';
 import { descrever, inicial } from '@/lib/estado';
-import { type Aparelho, buscarGrupo, type Grupo, grupoEmCache, guardar } from '@/lib/grupo';
+import {
+  type Aparelho,
+  buscarGrupo,
+  buscarLugares,
+  type Grupo,
+  grupoEmCache,
+  guardar,
+  type Lugar,
+} from '@/lib/grupo';
 import { type AparelhoNoMapa, mapa } from '@/lib/mapa';
 import { acompanharGrupo } from '@/lib/tempoReal';
 
@@ -23,11 +32,16 @@ export function Mapa({ servidor, aoSairDoGrupo, aoAbrirGrupo }: Props) {
   const [fotos, setFotos] = useState<Record<string, string>>({});
   const [erro, setErro] = useState<string | null>(null);
   const [agora, setAgora] = useState(Date.now);
+  const [lugares, setLugares] = useState<Lugar[]>([]);
+  const [aba, setAba] = useState<'aparelhos' | 'lugares'>('aparelhos');
+  const [criandoLugar, setCriandoLugar] = useState(false);
   const area = useRef<HTMLDivElement>(null);
 
   const atualizar = useCallback(async () => {
     try {
-      setGrupo(await buscarGrupo());
+      const [novoGrupo, novosLugares] = await Promise.all([buscarGrupo(), buscarLugares()]);
+      setGrupo(novoGrupo);
+      setLugares(novosLugares);
       setAgora(Date.now());
       setErro(null);
     } catch (falha) {
@@ -140,6 +154,12 @@ export function Mapa({ servidor, aoSairDoGrupo, aoAbrirGrupo }: Props) {
     void mapa.definirAparelhos({ aparelhos: noMapa });
   }, [grupo, fotos, selecionado]);
 
+  useEffect(() => {
+    void mapa.definirLugares({
+      lugares: lugares.map(({ lat, lon, raio_m }) => ({ lat, lon, raioM: raio_m })),
+    });
+  }, [lugares]);
+
   const escolher = (aparelho: Aparelho) => {
     setSelecionado(aparelho.id);
     if (aparelho.estado) void mapa.focar({ lat: aparelho.estado.lat, lon: aparelho.estado.lon });
@@ -148,18 +168,43 @@ export function Mapa({ servidor, aoSairDoGrupo, aoAbrirGrupo }: Props) {
   return (
     <main className="flex h-dvh flex-col">
       {/* Área transparente: o mapa nativo aparece por trás e recebe os toques daqui. */}
-      <div ref={area} className="min-h-0 flex-1" />
+      <div ref={area} className="relative min-h-0 flex-1">
+        {criandoLugar && (
+          // Mira no centro da área do mapa: é ali que o lugar novo será criado.
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-1/2 size-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-ink"
+          >
+            <span className="absolute top-1/2 left-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink" />
+          </span>
+        )}
+      </div>
 
-      <section className="flex h-[46dvh] flex-col rounded-t-2xl border-hairline border-t bg-bg pb-[env(safe-area-inset-bottom)]">
+      <section
+        className={`flex ${criandoLugar ? 'h-[60dvh]' : 'h-[46dvh]'} flex-col rounded-t-2xl border-hairline border-t bg-bg pb-[env(safe-area-inset-bottom)]`}
+      >
         <header className="flex min-h-14 items-center justify-between gap-3 px-5 pt-1">
           <h1 className="truncate font-semibold text-ink text-title">{grupo?.nome ?? 'Grupo'}</h1>
-          <button
-            type="button"
-            onClick={aoAbrirGrupo}
-            className="-mr-3 min-h-12 shrink-0 px-3 text-body text-ink-soft active:opacity-70"
-          >
-            Grupo
-          </button>
+          <nav className="-mr-3 flex shrink-0">
+            <button
+              type="button"
+              aria-pressed={aba === 'lugares'}
+              onClick={() => {
+                setAba(aba === 'lugares' ? 'aparelhos' : 'lugares');
+                setCriandoLugar(false);
+              }}
+              className="min-h-12 px-3 text-body text-ink-soft active:opacity-70 aria-pressed:text-ink"
+            >
+              {aba === 'lugares' ? 'Aparelhos' : 'Lugares'}
+            </button>
+            <button
+              type="button"
+              onClick={aoAbrirGrupo}
+              className="min-h-12 px-3 text-body text-ink-soft active:opacity-70"
+            >
+              Grupo
+            </button>
+          </nav>
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5">
@@ -169,7 +214,19 @@ export function Mapa({ servidor, aoSairDoGrupo, aoAbrirGrupo }: Props) {
             </div>
           )}
 
-          <ul className="divide-y divide-hairline border-hairline border-t">
+          {aba === 'lugares' && (
+            <FolhaDeLugares
+              lugares={lugares}
+              criando={criandoLugar}
+              aoMudarCriando={setCriandoLugar}
+              aoMudar={atualizar}
+            />
+          )}
+
+          <ul
+            hidden={aba !== 'aparelhos'}
+            className="divide-y divide-hairline border-hairline border-t"
+          >
             {grupo?.aparelhos.map((aparelho) => (
               <li key={aparelho.id}>
                 <button

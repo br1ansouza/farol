@@ -10,6 +10,15 @@ export interface EstadoDoAparelho {
   estado: EstadoDeMovimento;
   bateria: number | null;
   visto_em: string;
+  lugar: string | null;
+}
+
+export interface Lugar {
+  id: string;
+  nome: string;
+  lat: number;
+  lon: number;
+  raio_m: number;
 }
 
 export interface Aparelho {
@@ -68,5 +77,9 @@ export const renomear = (nome: string) => api<{ nome: string }>('PUT', '/api/per
 export const enviarFoto = (foto: string) =>
   api<{ foto_hash: string }>('PUT', '/api/perfil/foto', { foto });
 export const removerFoto = () => api<void>('DELETE', '/api/perfil/foto');
+export const buscarLugares = async () =>
+  (await api<{ lugares: Lugar[] }>('GET', '/api/lugares')).lugares;
+export const criarLugar = (lugar: Omit<Lugar, 'id'>) => api<Lugar>('POST', '/api/lugares', lugar);
+export const removerLugar = (id: string) => api<void>('DELETE', `/api/lugares/${id}`);
 export const buscarEventos = async () =>
   (await api<{ eventos: Evento[] }>('GET', '/api/eventos')).eventos;

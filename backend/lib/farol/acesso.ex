@@ -118,7 +118,12 @@ defmodule Farol.Acesso do
     grupo = Repo.get!(Grupo, grupo_id)
 
     aparelhos =
-      Repo.all(from a in Aparelho, where: a.grupo_id == ^grupo_id, order_by: a.inserted_at)
+      Repo.all(
+        from a in Aparelho,
+          where: a.grupo_id == ^grupo_id,
+          order_by: a.inserted_at,
+          preload: :lugar
+      )
 
     %{grupo: grupo, aparelhos: aparelhos, aceita_novos: aceita_novos?(grupo)}
   end
