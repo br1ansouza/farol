@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Chaves de dev e teste geradas pelo Phoenix; produção lê SECRET_KEY_BASE do ambiente"
+paths = ['''backend/config/dev\.exs''', '''backend/config/test\.exs''']
