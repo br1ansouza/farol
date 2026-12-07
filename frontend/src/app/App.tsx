@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { Tela as Moldura } from '@/components/Tela';
+import { Atualizacao } from '@/features/atualizacao/Atualizacao';
 import { Bloqueio } from '@/features/bloqueio/Bloqueio';
 import { Diagnostico } from '@/features/diagnostico/Diagnostico';
 import { ChaveDoGrupo } from '@/features/entrada/ChaveDoGrupo';
@@ -11,7 +13,7 @@ import { Permissoes } from '@/features/permissoes/Permissoes';
 import { acesso, type EstadoDoAcesso, noAparelho } from '@/lib/acesso';
 import { limparCache } from '@/lib/grupo';
 
-type Tela = 'mapa' | 'grupo' | 'diagnostico' | 'perfil' | 'permissoes';
+type Tela = 'mapa' | 'grupo' | 'diagnostico' | 'perfil' | 'permissoes' | 'atualizacao';
 
 // Voltar ao app depois deste tempo fora pede o desbloqueio de novo.
 const TEMPO_PARA_BLOQUEAR_MS = 60_000;
@@ -93,6 +95,14 @@ export function App() {
 
   if (tela === 'diagnostico') return <Diagnostico aoVoltar={() => setTela('mapa')} />;
 
+  if (tela === 'atualizacao') {
+    return (
+      <Moldura titulo="Atualização" aoVoltar={() => setTela('mapa')}>
+        <Atualizacao />
+      </Moldura>
+    );
+  }
+
   if (tela === 'permissoes') return <Permissoes aoConcluir={() => setTela('mapa')} />;
 
   if (tela === 'perfil') {
@@ -108,6 +118,7 @@ export function App() {
         aoAbrirDiagnostico={() => setTela('diagnostico')}
         aoAbrirPerfil={() => setTela('perfil')}
         aoPedirPermissoes={() => setTela('permissoes')}
+        aoAbrirAtualizacao={() => setTela('atualizacao')}
       />
     );
   }
