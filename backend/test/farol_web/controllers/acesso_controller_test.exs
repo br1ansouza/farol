@@ -3,6 +3,7 @@ defmodule FarolWeb.AcessoControllerTest do
 
   import Farol.AcessoFixtures
 
+  alias Farol.Acesso
   alias Farol.Acesso.Limite
 
   setup do
@@ -94,8 +95,14 @@ defmodule FarolWeb.AcessoControllerTest do
 
       velha = System.os_time(:second) - 600
 
+      # Vencida, mas de um aparelho do grupo: recusada sem dizer "você foi removido".
       assert build_conn()
              |> requisitar(dono, :get, "/api/grupo", nil, quando: velha)
+             |> json_response(400)
+
+      # Vencida e de quem não é o aparelho: continua 401.
+      assert build_conn()
+             |> requisitar(outro, :get, "/api/grupo", nil, como: dono.aparelho.id, quando: velha)
              |> json_response(401)
 
       assert build_conn()
@@ -110,7 +117,28 @@ defmodule FarolWeb.AcessoControllerTest do
         |> Map.put(:req_headers, primeira.req_headers)
         |> get("/api/grupo")
 
-      assert json_response(repetida, 401)
+      assert json_response(repetida, 409)
+    end
+
+    test "aparelho removido recebe 401 mesmo com relógio errado ou requisição repetida", %{
+      dono: dono
+    } do
+      visita = entrar_fixture(dono.chave, "Visita")
+      primeira = requisitar(build_conn(), visita, :get, "/api/grupo")
+      assert json_response(primeira, 200)
+
+      :ok = Acesso.remover_aparelho(dono.aparelho, visita.aparelho.id)
+
+      assert build_conn()
+             |> Map.put(:req_headers, primeira.req_headers)
+             |> get("/api/grupo")
+             |> json_response(401)
+
+      velha = System.os_time(:second) - 600
+
+      assert build_conn()
+             |> requisitar(visita, :get, "/api/grupo", nil, quando: velha)
+             |> json_response(401)
     end
 
     test "a forma espelhada da mesma assinatura não passa como requisição nova", %{dono: dono} do
@@ -139,7 +167,7 @@ defmodule FarolWeb.AcessoControllerTest do
       repetida =
         build_conn() |> Map.put(:req_headers, cabecalhos) |> post("/api/grupo/trancar", "")
 
-      assert json_response(repetida, 401)
+      assert json_response(repetida, 409)
     end
 
     test "assinatura não vale para outro caminho", %{dono: dono} do

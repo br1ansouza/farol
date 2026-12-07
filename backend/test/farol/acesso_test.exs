@@ -5,6 +5,8 @@ defmodule Farol.AcessoTest do
 
   alias Farol.Acesso
   alias Farol.Acesso.{Aparelho, Grupo, Limite, Nome}
+  alias Farol.Lugares
+  alias Farol.Lugares.Lugar
 
   setup do
     Limite.zerar()
@@ -191,6 +193,25 @@ defmodule Farol.AcessoTest do
       :ok = Acesso.remover_aparelho(segundo, segundo.id)
 
       assert {:ok, _} = Acesso.entrar(chave, aparelho_novo(), ip())
+    end
+
+    test "quando sai o último aparelho, o grupo e os lugares dele são apagados" do
+      %{grupo: grupo, aparelho: primeiro, chave: chave} = grupo_fixture()
+      %{aparelho: segundo} = entrar_fixture(chave)
+      casa = %{"nome" => "Casa", "lat" => -30.5, "lon" => -20.25, "raio_m" => 20}
+      {:ok, _} = Lugares.criar(primeiro, casa)
+
+      # Ainda tem gente: o grupo e o lugar ficam.
+      :ok = Acesso.remover_aparelho(segundo, segundo.id)
+      assert Repo.get(Grupo, grupo.id)
+      assert Repo.get_by(Lugar, grupo_id: grupo.id)
+
+      :ok = Acesso.remover_aparelho(primeiro, primeiro.id)
+      refute Repo.get(Grupo, grupo.id)
+      refute Repo.get_by(Lugar, grupo_id: grupo.id)
+
+      # O convite antigo não abre mais nada.
+      assert {:error, :recusado} = Acesso.entrar(chave, aparelho_novo(), ip())
     end
 
     test "aparelho de outro grupo responde como inexistente" do
