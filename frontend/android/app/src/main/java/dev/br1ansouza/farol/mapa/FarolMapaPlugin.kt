@@ -26,6 +26,7 @@ import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 import org.maplibre.geojson.Polygon
 import java.io.File
@@ -58,6 +59,7 @@ class FarolMapaPlugin : Plugin() {
     private var aparelhos: List<AparelhoNoMapa> = emptyList()
     private var enquadrado = false
     private var lugares: List<Feature> = emptyList()
+    private var tracado: List<Point> = emptyList()
 
     @SuppressLint("ClickableViewAccessibility")
     override fun load() {
@@ -148,6 +150,27 @@ class FarolMapaPlugin : Plugin() {
         activity.runOnUiThread {
             lugares = novos
             desenharLugares()
+            call.resolve()
+        }
+    }
+
+    /** Traçado de um percurso: linha fina sobre o mapa. Lista vazia apaga. */
+    @PluginMethod
+    fun definirTracado(call: PluginCall) {
+        val lista = call.getArray("pontos")
+        val pontos = (0 until lista.length()).map { indice ->
+            val par = lista.getJSONArray(indice)
+            Point.fromLngLat(par.getDouble(0), par.getDouble(1))
+        }
+        activity.runOnUiThread {
+            tracado = pontos
+            desenharTracado()
+            if (pontos.size >= 2) {
+                val limites = LatLngBounds.Builder()
+                    .apply { pontos.forEach { include(LatLng(it.latitude(), it.longitude())) } }
+                    .build()
+                mapa?.animateCamera(enquadrando(limites, 40), 200)
+            }
             call.resolve()
         }
     }
@@ -254,6 +277,15 @@ class FarolMapaPlugin : Plugin() {
                     PropertyFactory.lineWidth(1.5f),
                 ),
             )
+            carregado.addSource(GeoJsonSource(FONTE_DO_TRACADO))
+            carregado.addLayer(
+                LineLayer("tracado", FONTE_DO_TRACADO).withProperties(
+                    PropertyFactory.lineColor(if (temaEscuro) Color.WHITE else Color.BLACK),
+                    PropertyFactory.lineWidth(2.5f),
+                    PropertyFactory.lineCap("round"),
+                    PropertyFactory.lineJoin("round"),
+                ),
+            )
             carregado.addSource(GeoJsonSource(FONTE))
             carregado.addLayer(
                 SymbolLayer(CAMADA, FONTE).withProperties(
@@ -265,6 +297,7 @@ class FarolMapaPlugin : Plugin() {
             )
             estilo = carregado
             desenharLugares()
+            desenharTracado()
             desenharAparelhos()
         }
     }
@@ -295,6 +328,11 @@ class FarolMapaPlugin : Plugin() {
         }
     }
 
+    private fun desenharTracado() {
+        val linha = if (tracado.size >= 2) listOf(Feature.fromGeometry(LineString.fromLngLats(tracado))) else emptyList()
+        estilo?.getSourceAs<GeoJsonSource>(FONTE_DO_TRACADO)?.setGeoJson(FeatureCollection.fromFeatures(linha))
+    }
+
     private fun desenharLugares() {
         estilo?.getSourceAs<GeoJsonSource>(FONTE_DE_LUGARES)?.setGeoJson(FeatureCollection.fromFeatures(lugares))
     }
@@ -318,8 +356,21 @@ class FarolMapaPlugin : Plugin() {
             return
         }
         val limites = LatLngBounds.Builder().apply { aparelhos.forEach { include(LatLng(it.lat, it.lon)) } }.build()
-        val folga = (56 * context.resources.displayMetrics.density).toInt()
-        pronto.moveCamera(CameraUpdateFactory.newLatLngBounds(limites, folga))
+        pronto.moveCamera(enquadrando(limites, 56))
+    }
+
+    /** Enquadra os limites dentro da região visível do mapa, não da tela inteira. */
+    private fun enquadrando(limites: LatLngBounds, folgaDp: Int): org.maplibre.android.camera.CameraUpdate {
+        val folga = (folgaDp * context.resources.displayMetrics.density).toInt()
+        val largura = bridge.webView.width
+        val altura = bridge.webView.height
+        return CameraUpdateFactory.newLatLngBounds(
+            limites,
+            regiao.left.toInt() + folga,
+            regiao.top.toInt() + folga,
+            (largura - regiao.right).toInt().coerceAtLeast(0) + folga,
+            (altura - regiao.bottom).toInt().coerceAtLeast(0) + folga,
+        )
     }
 
     /** O centro útil do mapa é o centro da região visível, não o da tela inteira. */
@@ -341,6 +392,7 @@ class FarolMapaPlugin : Plugin() {
         private const val FONTE = "aparelhos"
         private const val CAMADA = "aparelhos"
         private const val FONTE_DE_LUGARES = "lugares"
+        private const val FONTE_DO_TRACADO = "tracado"
         private const val LADOS_DO_CIRCULO = 64
         private val COR_DO_LUGAR = Color.rgb(138, 138, 138)
 
