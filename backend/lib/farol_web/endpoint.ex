@@ -1,0 +1,26 @@
+defmodule FarolWeb.Endpoint do
+  use Phoenix.Endpoint, otp_app: :farol
+
+  # Teto do corpo de qualquer requisição JSON. Rotas que precisarem de mais
+  # (foto do perfil) definem o próprio limite.
+  @limite_corpo 256_000
+
+  # Code reloading can be explicitly enabled under the
+  # :code_reloader configuration of your endpoint.
+  if code_reloading? do
+    plug Phoenix.CodeReloader
+    plug Phoenix.Ecto.CheckRepoStatus, otp_app: :farol
+  end
+
+  plug Plug.RequestId
+  plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
+
+  plug Plug.Parsers,
+    parsers: [:json],
+    pass: ["application/json"],
+    length: @limite_corpo,
+    json_decoder: Phoenix.json_library()
+
+  plug Plug.Head
+  plug FarolWeb.Router
+end
