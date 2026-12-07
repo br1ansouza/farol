@@ -129,6 +129,12 @@ export function MapaGl({ aparelhos, selecionado, margemInferior, aoEscolher }: P
       touchPitch: false,
     });
     novo.touchZoomRotate.disableRotation();
+    // Os créditos do mapa começam recolhidos: fica só o botão de informação, no canto.
+    novo.once('load', () => {
+      const creditos = recipiente.current?.querySelector('.maplibregl-ctrl-attrib');
+      creditos?.classList.remove('maplibregl-compact-show');
+      creditos?.removeAttribute('open');
+    });
     novo.on('style.load', () => {
       realcarRuas(novo);
       adicionarCamadas(novo);
