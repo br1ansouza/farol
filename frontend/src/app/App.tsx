@@ -6,10 +6,11 @@ import { ChaveDoGrupo } from '@/features/entrada/ChaveDoGrupo';
 import { Entrada } from '@/features/entrada/Entrada';
 import { Inicio } from '@/features/inicio/Inicio';
 import { Mapa } from '@/features/mapa/Mapa';
+import { TelaDePerfil } from '@/features/perfil/TelaDePerfil';
 import { acesso, type EstadoDoAcesso, noAparelho } from '@/lib/acesso';
 import { limparCache } from '@/lib/grupo';
 
-type Tela = 'mapa' | 'grupo' | 'diagnostico';
+type Tela = 'mapa' | 'grupo' | 'diagnostico' | 'perfil';
 
 // Voltar ao app depois deste tempo fora pede o desbloqueio de novo.
 const TEMPO_PARA_BLOQUEAR_MS = 60_000;
@@ -93,7 +94,11 @@ export function App() {
     );
   }
 
-  if (tela === 'diagnostico') return <Diagnostico aoVoltar={() => setTela('grupo')} />;
+  if (tela === 'diagnostico') return <Diagnostico aoVoltar={() => setTela('mapa')} />;
+
+  if (tela === 'perfil') {
+    return <TelaDePerfil aoVoltar={() => setTela('mapa')} aoSairDoGrupo={aoSairDoGrupo} />;
+  }
 
   if (tela === 'mapa' && estado.servidor) {
     return (
@@ -102,6 +107,7 @@ export function App() {
         aoSairDoGrupo={aoSairDoGrupo}
         aoAbrirGrupo={() => setTela('grupo')}
         aoAbrirDiagnostico={() => setTela('diagnostico')}
+        aoAbrirPerfil={() => setTela('perfil')}
       />
     );
   }

@@ -1,12 +1,25 @@
-import { Bug, type LucideIcon, MapPin, Route, Smartphone, Users, X } from 'lucide-react';
+import {
+  Bug,
+  ChevronRight,
+  type LucideIcon,
+  MapPin,
+  Route,
+  Smartphone,
+  Users,
+  X,
+} from 'lucide-react';
 import { type Ref, useEffect } from 'react';
 
+import { Avatar } from '@/components/Avatar';
 import { Marca } from '@/components/Marca';
+import type { Aparelho } from '@/lib/grupo';
 
-export type Destino = 'aparelhos' | 'percursos' | 'lugares' | 'grupo' | 'diagnostico';
+export type Destino = 'aparelhos' | 'percursos' | 'lugares' | 'grupo' | 'diagnostico' | 'perfil';
 
 interface Props {
   nomeDoGrupo: string;
+  /** Este aparelho: fica fixo no pé do menu, a um toque do perfil. */
+  este?: Aparelho;
   aoEscolher: (destino: Destino) => void;
   aoFechar: () => void;
   ref?: Ref<HTMLDivElement>;
@@ -16,7 +29,7 @@ const itens: { destino: Destino; rotulo: string; detalhe: string; icone: LucideI
   { destino: 'aparelhos', rotulo: 'Aparelhos', detalhe: 'Quem está onde', icone: Smartphone },
   { destino: 'percursos', rotulo: 'Percursos', detalhe: 'O que cada um percorreu', icone: Route },
   { destino: 'lugares', rotulo: 'Lugares', detalhe: 'Casa, trabalho e outros', icone: MapPin },
-  { destino: 'grupo', rotulo: 'Grupo', detalhe: 'Convites, perfil e atualização', icone: Users },
+  { destino: 'grupo', rotulo: 'Grupo', detalhe: 'Convites, aparelhos e atualização', icone: Users },
   {
     destino: 'diagnostico',
     rotulo: 'Diagnóstico',
@@ -26,7 +39,7 @@ const itens: { destino: Destino; rotulo: string; detalhe: string; icone: LucideI
 ];
 
 /** Menu lateral: tudo o que não é o mapa fica a um toque daqui. */
-export function Gaveta({ nomeDoGrupo, aoEscolher, aoFechar, ref }: Props) {
+export function Gaveta({ nomeDoGrupo, este, aoEscolher, aoFechar, ref }: Props) {
   // O botão voltar do Android fecha a gaveta em vez de sair do app.
   useEffect(() => {
     const aoTeclar = (evento: KeyboardEvent) => {
@@ -73,6 +86,23 @@ export function Gaveta({ nomeDoGrupo, aoEscolher, aoFechar, ref }: Props) {
             </li>
           ))}
         </ul>
+
+        {este && (
+          <button
+            type="button"
+            onClick={() => aoEscolher('perfil')}
+            className="mx-3 flex min-h-16 items-center gap-3 rounded-2xl border border-hairline bg-surface px-3 py-2 text-left active:opacity-70"
+          >
+            <Avatar aparelhoId={este.id} nome={este.nome} fotoHash={este.foto_hash} tamanho={44} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-medium text-body text-ink">{este.nome}</span>
+              <span className="block text-caption text-ink-faint">
+                Este aparelho · editar perfil
+              </span>
+            </span>
+            <ChevronRight size={20} aria-hidden="true" className="shrink-0 text-ink-faint" />
+          </button>
+        )}
       </nav>
 
       {/* Fora do menu: tocar fecha. */}
