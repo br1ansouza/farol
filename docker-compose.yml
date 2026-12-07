@@ -1,0 +1,20 @@
+services:
+  db:
+    image: postgis/postgis:19-3.7
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-farol}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-farol}
+      POSTGRES_DB: ${POSTGRES_DB:-farol_dev}
+    ports:
+      # Só em loopback: o banco de desenvolvimento não fica visível na rede.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-farol}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:
