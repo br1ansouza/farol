@@ -19,6 +19,8 @@ defmodule Farol.Acesso.Aparelho do
     field :ultima_bateria, :integer
     field :estado_desde, :utc_datetime_usec
     field :pausado, :boolean, default: false
+    field :lugar_desde, :utc_datetime_usec
+    field :permanencia_avisada_dias, :integer, default: 0
 
     belongs_to :grupo, Farol.Acesso.Grupo
     belongs_to :lugar, Farol.Lugares.Lugar

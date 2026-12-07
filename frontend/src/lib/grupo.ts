@@ -119,6 +119,8 @@ export interface Recado {
   de_id: string;
   de: string | null;
   texto: string;
+  /** Aviso gerado pelo servidor ("não sai de Casa há 7 dias"): não tem resposta. */
+  automatica: boolean;
   em: string;
 }
 

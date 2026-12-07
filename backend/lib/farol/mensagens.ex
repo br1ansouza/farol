@@ -76,6 +76,7 @@ defmodule Farol.Mensagens do
         de_id: &1.de_id,
         de: Map.get(nomes, &1.de_id),
         texto: &1.texto,
+        automatica: &1.automatica,
         em: &1.inserted_at
       }
     )
