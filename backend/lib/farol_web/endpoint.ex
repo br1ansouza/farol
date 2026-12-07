@@ -19,6 +19,7 @@ defmodule FarolWeb.Endpoint do
     parsers: [:json],
     pass: ["application/json"],
     length: @limite_corpo,
+    body_reader: {FarolWeb.CorpoBruto, :ler, []},
     json_decoder: Phoenix.json_library()
 
   plug Plug.Head

@@ -1,12 +1,14 @@
 defmodule FarolWeb.PosicaoControllerTest do
-  use FarolWeb.ConnCase, async: false
+  use FarolWeb.ConnCase, async: true
 
-  @token "token-de-teste-com-pelo-menos-32-caracteres"
-  @aparelho "0b8f6c1e-3a55-4f0e-9d0a-5d2f6f1f7a10"
+  import Ecto.Query
+  import Farol.AcessoFixtures
+
+  alias Farol.Localizacao.Posicao
+  alias Farol.Repo
 
   defp corpo do
     %{
-      "aparelho_id" => @aparelho,
       "posicoes" => [
         %{
           "id" => Ecto.UUID.generate(),
@@ -20,41 +22,39 @@ defmodule FarolWeb.PosicaoControllerTest do
     }
   end
 
-  defp autenticado(conn, token \\ @token),
-    do: put_req_header(conn, "authorization", "Bearer " <> token)
+  test "grava as posições no aparelho que assinou", %{conn: conn} do
+    dono = grupo_fixture()
 
-  test "aceita o lote com o token", %{conn: conn} do
-    conn = conn |> autenticado() |> post(~p"/api/posicoes", corpo())
+    conn = requisitar(conn, dono, :post, "/api/posicoes", corpo())
 
     assert json_response(conn, 200) == %{"aceitas" => 1, "rejeitadas" => 0}
     assert get_resp_header(conn, "cache-control") == ["no-store"]
+
+    assert Repo.aggregate(from(p in Posicao, where: p.aparelho_id == ^dono.aparelho.id), :count) ==
+             1
   end
 
-  test "recusa sem token e com token errado", %{conn: conn} do
-    assert conn |> post(~p"/api/posicoes", corpo()) |> json_response(401)
+  test "aparelho_id no corpo é ignorado: ninguém envia posição em nome de outro", %{conn: conn} do
+    a = grupo_fixture("Grupo A")
+    b = grupo_fixture("Grupo B")
 
-    assert conn
-           |> autenticado("token-errado-com-pelo-menos-32-caracteres!")
-           |> post(~p"/api/posicoes", corpo())
-           |> json_response(401)
+    conn =
+      requisitar(conn, a, :post, "/api/posicoes", Map.put(corpo(), "aparelho_id", b.aparelho.id))
+
+    assert json_response(conn, 200)["aceitas"] == 1
+    assert Repo.aggregate(from(p in Posicao, where: p.aparelho_id == ^b.aparelho.id), :count) == 0
+    assert Repo.aggregate(from(p in Posicao, where: p.aparelho_id == ^a.aparelho.id), :count) == 1
+  end
+
+  test "recusa sem assinatura", %{conn: conn} do
+    assert conn |> post(~p"/api/posicoes", corpo()) |> json_response(401)
   end
 
   test "responde 422 para corpo fora do formato", %{conn: conn} do
-    assert conn
-           |> autenticado()
-           |> post(~p"/api/posicoes", %{"posicoes" => "x"})
-           |> json_response(422)
+    dono = grupo_fixture()
 
     assert conn
-           |> autenticado()
-           |> post(~p"/api/posicoes", %{corpo() | "aparelho_id" => "nao-e-uuid"})
+           |> requisitar(dono, :post, "/api/posicoes", %{"posicoes" => "x"})
            |> json_response(422)
-  end
-
-  test "sem token configurado a rota some", %{conn: conn} do
-    Application.delete_env(:farol, :token_ingestao_dev)
-    on_exit(fn -> Application.put_env(:farol, :token_ingestao_dev, @token) end)
-
-    assert conn |> autenticado() |> post(~p"/api/posicoes", corpo()) |> json_response(404)
   end
 end

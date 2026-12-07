@@ -11,9 +11,23 @@ defmodule FarolWeb.Router do
     get "/saude", SaudeController, :show
   end
 
+  # Sem credencial: quem entra apresenta o segredo de instalação ou a chave do grupo.
   scope "/api", FarolWeb do
-    pipe_through [:api, FarolWeb.Plugs.TokenDeDesenvolvimento]
+    pipe_through :api
 
+    post "/grupos", GrupoController, :create
+    post "/entrar", EntradaController, :create
+  end
+
+  scope "/api", FarolWeb do
+    pipe_through [:api, FarolWeb.Plugs.AparelhoAutenticado]
+
+    get "/grupo", GrupoController, :show
+    post "/grupo/trancar", GrupoController, :trancar
+    post "/grupo/destrancar", GrupoController, :destrancar
+    post "/grupo/chave", GrupoController, :trocar_chave
+    delete "/aparelhos/:id", AparelhoController, :delete
+    get "/eventos", EventoController, :index
     post "/posicoes", PosicaoController, :create
   end
 end
