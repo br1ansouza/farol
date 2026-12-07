@@ -1,9 +1,22 @@
 import { api } from './acesso';
 
+export type EstadoDeMovimento = 'parado' | 'andando' | 'em_veiculo';
+
+export interface EstadoDoAparelho {
+  lat: number;
+  lon: number;
+  precisao_m: number;
+  velocidade_ms: number | null;
+  estado: EstadoDeMovimento;
+  bateria: number | null;
+  visto_em: string;
+}
+
 export interface Aparelho {
   id: string;
   nome: string;
   foto_hash: string | null;
+  estado: EstadoDoAparelho | null;
   entrou_em: string;
   este: boolean;
 }
@@ -40,7 +53,7 @@ export function limparCache() {
   localStorage.removeItem(CACHE);
 }
 
-function guardar(grupo: Grupo): Grupo {
+export function guardar(grupo: Grupo): Grupo {
   localStorage.setItem(CACHE, JSON.stringify(grupo));
   return grupo;
 }

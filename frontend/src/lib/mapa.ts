@@ -1,0 +1,26 @@
+import { type PluginListenerHandle, registerPlugin } from '@capacitor/core';
+
+export interface AparelhoNoMapa {
+  id: string;
+  lat: number;
+  lon: number;
+  inicial: string;
+  foto?: string;
+  selecionado: boolean;
+}
+
+interface FarolMapaPlugin {
+  mostrar(opcoes: {
+    regiao: { x: number; y: number; largura: number; altura: number };
+    escuro: boolean;
+  }): Promise<void>;
+  esconder(): Promise<void>;
+  definirAparelhos(opcoes: { aparelhos: AparelhoNoMapa[] }): Promise<void>;
+  focar(opcoes: { lat: number; lon: number }): Promise<void>;
+  addListener(
+    evento: 'aparelhoTocado',
+    aoReceber: (dados: { id: string }) => void,
+  ): Promise<PluginListenerHandle>;
+}
+
+export const mapa = registerPlugin<FarolMapaPlugin>('FarolMapa');

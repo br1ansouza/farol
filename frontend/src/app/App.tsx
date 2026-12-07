@@ -5,10 +5,11 @@ import { Diagnostico } from '@/features/diagnostico/Diagnostico';
 import { ChaveDoGrupo } from '@/features/entrada/ChaveDoGrupo';
 import { Entrada } from '@/features/entrada/Entrada';
 import { Inicio } from '@/features/inicio/Inicio';
+import { Mapa } from '@/features/mapa/Mapa';
 import { acesso, type EstadoDoAcesso, noAparelho } from '@/lib/acesso';
 import { limparCache } from '@/lib/grupo';
 
-type Tela = 'inicio' | 'diagnostico';
+type Tela = 'mapa' | 'grupo' | 'diagnostico';
 
 // Voltar ao app depois deste tempo fora pede o desbloqueio de novo.
 const TEMPO_PARA_BLOQUEAR_MS = 60_000;
@@ -16,7 +17,7 @@ const TEMPO_PARA_BLOQUEAR_MS = 60_000;
 export function App() {
   const [estado, setEstado] = useState<EstadoDoAcesso | null>(null);
   const [liberado, setLiberado] = useState(false);
-  const [tela, setTela] = useState<Tela>('inicio');
+  const [tela, setTela] = useState<Tela>('mapa');
   const [chaveNova, setChaveNova] = useState<string | null>(null);
   const saiuEm = useRef<number | null>(null);
 
@@ -45,7 +46,7 @@ export function App() {
 
   const aoSairDoGrupo = useCallback(() => {
     limparCache();
-    setTela('inicio');
+    setTela('mapa');
     setChaveNova(null);
     void carregar();
   }, [carregar]);
@@ -92,10 +93,21 @@ export function App() {
     );
   }
 
-  if (tela === 'diagnostico') return <Diagnostico aoVoltar={() => setTela('inicio')} />;
+  if (tela === 'diagnostico') return <Diagnostico aoVoltar={() => setTela('grupo')} />;
+
+  if (tela === 'mapa' && estado.servidor) {
+    return (
+      <Mapa
+        servidor={estado.servidor}
+        aoSairDoGrupo={aoSairDoGrupo}
+        aoAbrirGrupo={() => setTela('grupo')}
+      />
+    );
+  }
 
   return (
     <Inicio
+      aoVoltar={() => setTela('mapa')}
       aoSairDoGrupo={aoSairDoGrupo}
       aoGerarConvite={setChaveNova}
       aoAbrirDiagnostico={() => setTela('diagnostico')}

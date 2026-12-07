@@ -2,20 +2,13 @@ import { Capacitor } from '@capacitor/core';
 import { useEffect, useState } from 'react';
 
 import { acesso } from '@/lib/acesso';
+import { inicial } from '@/lib/estado';
 
 interface Props {
   aparelhoId: string;
   nome: string;
   fotoHash: string | null;
   tamanho?: number;
-}
-
-const segmentador = new Intl.Segmenter('pt-BR', { granularity: 'grapheme' });
-
-/** Primeira letra ou emoji do nome, para quem não tem foto. */
-function inicial(nome: string): string {
-  const primeiro = segmentador.segment(nome.trim())[Symbol.iterator]().next().value;
-  return primeiro ? primeiro.segment.toLocaleUpperCase('pt-BR') : '?';
 }
 
 export function Avatar({ aparelhoId, nome, fotoHash, tamanho = 44 }: Props) {

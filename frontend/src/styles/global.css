@@ -56,6 +56,12 @@ body {
   overscroll-behavior: none;
 }
 
+/* Na tela do mapa a página fica transparente: o mapa nativo aparece por trás. */
+html.mapa-visivel,
+html.mapa-visivel body {
+  background: transparent;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

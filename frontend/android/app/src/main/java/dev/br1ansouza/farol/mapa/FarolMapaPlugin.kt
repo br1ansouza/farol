@@ -1,0 +1,283 @@
+package dev.br1ansouza.farol.mapa
+
+import android.annotation.SuppressLint
+import android.graphics.Color
+import android.graphics.PointF
+import android.graphics.RectF
+import android.view.MotionEvent
+import android.view.ViewGroup
+import com.getcapacitor.JSObject
+import com.getcapacitor.Plugin
+import com.getcapacitor.PluginCall
+import com.getcapacitor.PluginMethod
+import com.getcapacitor.annotation.CapacitorPlugin
+import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.Point
+import java.io.File
+
+private data class AparelhoNoMapa(
+    val id: String,
+    val lat: Double,
+    val lon: Double,
+    val inicial: String,
+    val foto: String?,
+    val selecionado: Boolean,
+)
+
+/**
+ * Mapa nativo desenhado atrás da WebView. A interface fica transparente na
+ * região do mapa e os toques dessa região são entregues a ele.
+ */
+@CapacitorPlugin(name = "FarolMapa")
+class FarolMapaPlugin : Plugin() {
+    private var vista: MapView? = null
+    private var mapa: MapLibreMap? = null
+    private var estilo: Style? = null
+    private var escuro = true
+    private var visivel = false
+    private var regiao = RectF()
+    private var toqueNoMapa = false
+    private var aparelhos: List<AparelhoNoMapa> = emptyList()
+    private var enquadrado = false
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun load() {
+        // Quem começou o toque na região do mapa continua falando com o mapa até soltar.
+        bridge.webView.setOnTouchListener { _, evento ->
+            if (evento.actionMasked == MotionEvent.ACTION_DOWN) {
+                toqueNoMapa = visivel && regiao.contains(evento.x, evento.y)
+            }
+            if (toqueNoMapa) vista?.dispatchTouchEvent(evento)
+            toqueNoMapa
+        }
+    }
+
+    @PluginMethod
+    fun mostrar(call: PluginCall) {
+        val densidade = context.resources.displayMetrics.density
+        val pedido = call.getObject("regiao")
+        val novaRegiao = RectF(
+            pedido.optDouble("x", 0.0).toFloat() * densidade,
+            pedido.optDouble("y", 0.0).toFloat() * densidade,
+            (pedido.optDouble("x", 0.0) + pedido.optDouble("largura", 0.0)).toFloat() * densidade,
+            (pedido.optDouble("y", 0.0) + pedido.optDouble("altura", 0.0)).toFloat() * densidade,
+        )
+        val temaEscuro = call.getBoolean("escuro", true) ?: true
+
+        activity.runOnUiThread {
+            regiao = novaRegiao
+            visivel = true
+            bridge.webView.setBackgroundColor(Color.TRANSPARENT)
+
+            val existente = vista
+            if (existente == null) {
+                criar(temaEscuro)
+            } else {
+                existente.visibility = android.view.View.VISIBLE
+                existente.onStart()
+                existente.onResume()
+                if (temaEscuro != escuro) aplicarEstilo(temaEscuro)
+            }
+            ajustarMargens()
+            call.resolve()
+        }
+    }
+
+    /** Fora da tela do mapa nada é renderizado. */
+    @PluginMethod
+    fun esconder(call: PluginCall) {
+        activity.runOnUiThread {
+            visivel = false
+            vista?.let {
+                it.onPause()
+                it.onStop()
+                it.visibility = android.view.View.GONE
+            }
+            call.resolve()
+        }
+    }
+
+    @PluginMethod
+    fun definirAparelhos(call: PluginCall) {
+        val lista = call.getArray("aparelhos")
+        val novos = (0 until lista.length()).map { indice ->
+            val item = lista.getJSONObject(indice)
+            AparelhoNoMapa(
+                id = item.getString("id"),
+                lat = item.getDouble("lat"),
+                lon = item.getDouble("lon"),
+                inicial = item.optString("inicial", "?"),
+                foto = item.optString("foto").ifEmpty { null },
+                selecionado = item.optBoolean("selecionado", false),
+            )
+        }
+        activity.runOnUiThread {
+            aparelhos = novos
+            desenharAparelhos()
+            call.resolve()
+        }
+    }
+
+    @PluginMethod
+    fun focar(call: PluginCall) {
+        val lat = call.getDouble("lat")
+        val lon = call.getDouble("lon")
+        if (lat == null || lon == null) {
+            call.reject("Posição inválida.")
+            return
+        }
+        activity.runOnUiThread {
+            mapa?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(lat, lon), 15.0), 200)
+            call.resolve()
+        }
+    }
+
+    override fun handleOnStart() {
+        if (visivel) vista?.onStart()
+    }
+
+    override fun handleOnResume() {
+        if (visivel) vista?.onResume()
+    }
+
+    override fun handleOnPause() {
+        if (visivel) vista?.onPause()
+    }
+
+    override fun handleOnStop() {
+        if (visivel) vista?.onStop()
+    }
+
+    override fun handleOnDestroy() {
+        vista?.onDestroy()
+        vista = null
+        mapa = null
+        estilo = null
+    }
+
+    private fun criar(temaEscuro: Boolean) {
+        MapLibre.getInstance(context)
+        val nova = MapView(context)
+        nova.onCreate(null)
+        // Índice 0: fica atrás da WebView.
+        (bridge.webView.parent as ViewGroup).addView(
+            nova,
+            0,
+            ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
+        )
+        nova.onStart()
+        nova.onResume()
+        vista = nova
+
+        nova.getMapAsync { pronto ->
+            mapa = pronto
+            // Mapa simples: sem girar e sem inclinar.
+            pronto.uiSettings.isRotateGesturesEnabled = false
+            pronto.uiSettings.isTiltGesturesEnabled = false
+            pronto.uiSettings.isCompassEnabled = false
+            pronto.uiSettings.isLogoEnabled = false
+            pronto.uiSettings.setAttributionTintColor(Color.rgb(138, 138, 138))
+            pronto.addOnMapClickListener { ponto ->
+                val tela: PointF = pronto.projection.toScreenLocation(ponto)
+                val tocado = pronto.queryRenderedFeatures(tela, CAMADA).firstOrNull()?.getStringProperty("id")
+                if (tocado != null) notifyListeners("aparelhoTocado", JSObject().put("id", tocado))
+                tocado != null
+            }
+            ajustarMargens()
+            aplicarEstilo(temaEscuro)
+        }
+    }
+
+    private fun aplicarEstilo(temaEscuro: Boolean) {
+        escuro = temaEscuro
+        estilo = null
+        val endereco = if (temaEscuro) ESTILO_ESCURO else ESTILO_CLARO
+        mapa?.setStyle(Style.Builder().fromUri(endereco)) { carregado ->
+            carregado.addSource(GeoJsonSource(FONTE))
+            carregado.addLayer(
+                SymbolLayer(CAMADA, FONTE).withProperties(
+                    PropertyFactory.iconImage(Expression.get("icone")),
+                    PropertyFactory.iconAllowOverlap(true),
+                    PropertyFactory.iconIgnorePlacement(true),
+                    PropertyFactory.symbolSortKey(Expression.get("ordem")),
+                ),
+            )
+            estilo = carregado
+            desenharAparelhos()
+        }
+    }
+
+    private fun desenharAparelhos() {
+        val pronto = estilo ?: return
+        val densidade = context.resources.displayMetrics.density
+
+        val pontos = aparelhos.map { aparelho ->
+            // O nome da imagem muda quando a foto ou a seleção mudam; o resto é reaproveitado.
+            val icone = "aparelho-${aparelho.id}-${aparelho.foto.hashCode()}-${aparelho.selecionado}"
+            if (pronto.getImage(icone) == null) {
+                val foto = aparelho.foto?.let(::File)
+                pronto.addImage(icone, Marcadores.desenhar(densidade, aparelho.inicial, foto, aparelho.selecionado, escuro))
+            }
+            Feature.fromGeometry(Point.fromLngLat(aparelho.lon, aparelho.lat)).apply {
+                addStringProperty("id", aparelho.id)
+                addStringProperty("icone", icone)
+                addNumberProperty("ordem", if (aparelho.selecionado) 1 else 0)
+            }
+        }
+        pronto.getSourceAs<GeoJsonSource>(FONTE)?.setGeoJson(FeatureCollection.fromFeatures(pontos))
+
+        // Só na primeira vez: depois disso a câmera é de quem está olhando.
+        if (!enquadrado && aparelhos.isNotEmpty()) {
+            enquadrado = true
+            enquadrar()
+        }
+    }
+
+    private fun enquadrar() {
+        val pronto = mapa ?: return
+        if (aparelhos.size == 1) {
+            val unico = aparelhos.first()
+            pronto.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(unico.lat, unico.lon), 14.0))
+            return
+        }
+        val limites = LatLngBounds.Builder().apply { aparelhos.forEach { include(LatLng(it.lat, it.lon)) } }.build()
+        val folga = (56 * context.resources.displayMetrics.density).toInt()
+        pronto.moveCamera(CameraUpdateFactory.newLatLngBounds(limites, folga))
+    }
+
+    /** O centro útil do mapa é o centro da região visível, não o da tela inteira. */
+    private fun ajustarMargens() {
+        val pronto = mapa ?: return
+        val altura = bridge.webView.height
+        val largura = bridge.webView.width
+        if (altura == 0 || regiao.isEmpty) return
+        val esquerda = regiao.left.toInt()
+        val topo = regiao.top.toInt()
+        val direita = (largura - regiao.right).toInt().coerceAtLeast(0)
+        val base = (altura - regiao.bottom).toInt().coerceAtLeast(0)
+        pronto.setPadding(esquerda, topo, direita, base)
+        val margem = (8 * context.resources.displayMetrics.density).toInt()
+        pronto.uiSettings.setAttributionMargins(esquerda + margem, 0, 0, base + margem)
+    }
+
+    companion object {
+        private const val FONTE = "aparelhos"
+        private const val CAMADA = "aparelhos"
+
+        // Estilos abertos em tons de cinza, sem chave. Trocar por tiles próprios é decisão de deploy.
+        private const val ESTILO_ESCURO = "https://tiles.openfreemap.org/styles/dark"
+        private const val ESTILO_CLARO = "https://tiles.openfreemap.org/styles/positron"
+    }
+}
