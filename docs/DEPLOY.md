@@ -23,15 +23,13 @@ na fila do aparelho e sobem quando ele responde.
    pool: a migração usa trava de sessão). Trocar o esquema para `ecto://` e tirar os
    parâmetros depois do `?`. A migração cria a extensão `postgis` sozinha.
 2. **Render:** criar o serviço pelo Blueprint (`render.yaml`) ou pela API. Pela API,
-   `generateValue` não existe: `SECRET_KEY_BASE` e `SEGREDO_DE_INSTALACAO` são gerados na
-   máquina e enviados junto.
+   `generateValue` não existe: `SECRET_KEY_BASE` é gerado na máquina e enviado junto.
 3. Preencher `DATABASE_URL` (do Neon) e `PHX_HOST` com o domínio que o Render deu, sem
    `https://`. O nome `farol-api` já existia; o serviço ficou em
    `farol-api-vtcz.onrender.com`.
 4. Depois do primeiro deploy, conferir `https://farol-api-vtcz.onrender.com/api/saude`.
 5. O app já sai montado apontando para esse endereço (`PUBLIC_API_URL`, lido na montagem em
-   `frontend/rsbuild.config.ts`). Em **Criar um grupo**, informar só o valor de
-   `SEGREDO_DE_INSTALACAO`.
+   `frontend/rsbuild.config.ts`). **Criar um grupo** não pede segredo: gera a chave do grupo.
 
 O serviço acompanha a branch `main`. Se o deploy automático não disparar depois de um
 merge, usar **Manual Deploy** no painel.
@@ -57,7 +55,6 @@ docker build -t farol backend
 | `DATABASE_URL` | sim | `ecto://usuario:senha@host/banco`, em um Postgres com a extensão PostGIS disponível |
 | `SECRET_KEY_BASE` | sim | Gere com `mix phx.gen.secret` |
 | `PHX_HOST` | sim | Domínio público do servidor |
-| `SEGREDO_DE_INSTALACAO` | sim | Mínimo de 32 caracteres. Sem ele ninguém cria grupo. Gere com `openssl rand -base64 32` |
 | `PORT` | não | Padrão 4000 |
 | `DATABASE_SSL` | não | `true` quando o banco exige TLS |
 | `POOL_SIZE` | não | Padrão 10 |
@@ -82,7 +79,7 @@ precisa existir).
 ## Depois de subir
 
 1. Monte o app com `PUBLIC_API_URL=https://<PHX_HOST>`.
-2. No app, **Criar um grupo**: informe o segredo de instalação.
+2. No app, **Criar um grupo**. A cota de grupos por dia fica em `config :farol, grupos_por_dia`.
 2. Mande o convite para os outros aparelhos em até 24 horas; depois disso o grupo tranca sozinho.
 
 ## O que conferir no ar

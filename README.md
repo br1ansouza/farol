@@ -60,7 +60,7 @@ Como essa mensagem fica guardada no WhatsApp de todo mundo, a chave sozinha não
 
 Depois de entrar, a identidade é o aparelho. Ele gera um par de chaves no Android Keystore e assina cada requisição; o servidor confere com a chave pública. A chave privada nunca sai do Keystore e a interface em JavaScript nunca toca nela: toda chamada à API é feita em código nativo. Pra abrir o app, digital ou o bloqueio de tela.
 
-Criar um grupo exige um segredo definido na publicação do servidor, pra ninguém na internet criar grupos no servidor dos outros.
+Criar um grupo não pede nada além do nome: o app gera a chave daquele grupo na hora, e é ela que eu compartilho. Pra ninguém encher o servidor de grupos, há uma cota por dia, por origem e no servidor inteiro.
 
 ### Percursos
 
@@ -83,7 +83,7 @@ Isso liga os hooks do git, sobe o Postgres com PostGIS (só em `127.0.0.1`) e in
 ```sh
 # servidor
 cd backend
-SEGREDO_DE_INSTALACAO="$(openssl rand -base64 32)" mix phx.server
+mix phx.server
 
 # app no emulador ou em um aparelho por USB
 cd frontend
@@ -92,7 +92,7 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 adb reverse tcp:4000 tcp:4000
 ```
 
-O endereço do servidor entra na montagem (`PUBLIC_API_URL`); sem ele o app aponta para o servidor publicado. No app, **Criar um grupo** com o segredo que você gerou. Sem TLS só funciona no build de depuração.
+O endereço do servidor entra na montagem (`PUBLIC_API_URL`); sem ele o app aponta para o servidor publicado. No app, **Criar um grupo**. Sem TLS só funciona no build de depuração.
 
 A tela **Diagnóstico** mostra o estado da coleta, a fila, quantas vezes o GPS ligou e, no build de depuração, simula eventos de atividade.
 
