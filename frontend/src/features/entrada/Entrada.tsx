@@ -2,6 +2,7 @@ import { type FormEvent, useState } from 'react';
 
 import { Botao } from '@/components/Botao';
 import { Campo } from '@/components/Campo';
+import { Marca } from '@/components/Marca';
 import { Aviso, Tela } from '@/components/Tela';
 import { acesso, lerConvite, mensagemDe } from '@/lib/acesso';
 
@@ -34,7 +35,9 @@ export function Entrada({ nomeSugerido, convite, aoEntrar }: Props) {
 
   return (
     <main className="flex min-h-dvh flex-col px-5 pt-[calc(env(safe-area-inset-top)+20px)] pb-[calc(env(safe-area-inset-bottom)+24px)]">
-      <h1 className="font-semibold text-ink text-title">Farol</h1>
+      <h1>
+        <Marca />
+      </h1>
 
       <section className="flex flex-1 flex-col justify-center gap-2">
         <h2 className="font-medium text-body text-ink">Este aparelho ainda não está em um grupo</h2>

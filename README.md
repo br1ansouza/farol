@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/marca/banner.svg" alt="Farol: onde cada um está" width="640">
+</p>
+
 # Farol
 
 App Android para saber onde estão meus aparelhos: quem está parado, quem está em movimento,

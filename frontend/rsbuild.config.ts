@@ -45,6 +45,7 @@ export default defineConfig({
   html: {
     template: './src/index.html',
     title: 'Farol',
+    favicon: './public/favicon.svg',
     meta: {
       viewport: 'width=device-width, initial-scale=1, viewport-fit=cover',
       'color-scheme': 'dark light',

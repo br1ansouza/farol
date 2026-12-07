@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Camada de frente do ícone adaptável. Gerado de farol-logos; o desenho é o símbolo oficial, sem alteração. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.13"
+        android:scaleY="0.13"
+        android:translateX="54"
+        android:translateY="54">
+        <group
+            android:translateX="-288"
+            android:translateY="-224">
+            <path
+                android:fillColor="#FFFFFF"
+                android:pathData="M124,342a46,46 0 1,0 92,0a46,46 0 1,0 -92,0Z" />
+            <path
+                android:fillColor="#FFFFFF"
+                android:pathData="M200.1 259.3L234.3 165.3A188 188 0 0 1 346.7 277.7L252.7 311.9A88 88 0 0 0 200.1 259.3Z"
+                android:strokeColor="#FFFFFF"
+                android:strokeLineJoin="round"
+                android:strokeWidth="10" />
+            <path
+                android:fillColor="#8A8A8A"
+                android:pathData="M243.2 140.9L272.6 60.1A300 300 0 0 1 451.9 239.4L371.1 268.8A214 214 0 0 0 243.2 140.9Z"
+                android:strokeColor="#8A8A8A"
+                android:strokeLineJoin="round"
+                android:strokeWidth="10" />
+        </group>
+    </group>
+</vector>

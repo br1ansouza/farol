@@ -1,10 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Silhueta da barra de status, feixe em peça única. Gerado de farol-logos; o desenho é o símbolo oficial, sem alteração. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Ícone provisório neutro, até o logotipo do Brian. -->
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M12,2a10,10 0,1 0,0 20a10,10 0,0 0,0 -20zM12,8a4,4 0,1 1,0 8a4,4 0,0 1,0 -8z" />
+    <group
+        android:scaleX="0.058"
+        android:scaleY="0.058"
+        android:translateX="12"
+        android:translateY="12">
+        <group
+            android:translateX="-288"
+            android:translateY="-224">
+            <path
+                android:fillColor="#FFFFFF"
+                android:pathData="M124,342a46,46 0 1,0 92,0a46,46 0 1,0 -92,0Z" />
+            <path
+                android:fillColor="#FFFFFF"
+                android:pathData="M201.5 255.5L272.6 60.1A300 300 0 0 1 451.9 239.4L256.5 310.5A92 92 0 0 0 201.5 255.5Z"
+                android:strokeColor="#FFFFFF"
+                android:strokeLineJoin="round"
+                android:strokeWidth="10" />
+        </group>
+    </group>
 </vector>

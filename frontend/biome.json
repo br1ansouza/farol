@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!dist", "!node_modules", "!android"]
+    "includes": ["**", "!dist", "!node_modules", "!android", "!public"]
   },
   "formatter": {
     "enabled": true,
