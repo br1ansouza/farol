@@ -26,10 +26,15 @@ interface FarolAcessoPlugin {
     nomeDoAparelho: string;
   }): Promise<Entrada>;
   requisitar(opcoes: {
-    metodo: 'GET' | 'POST' | 'DELETE';
+    metodo: 'GET' | 'POST' | 'PUT' | 'DELETE';
     caminho: string;
     corpo?: string;
   }): Promise<{ status: number; corpo: string }>;
+  foto(opcoes: {
+    aparelhoId: string;
+    hash: string;
+    tamanho: 'pequena' | 'media';
+  }): Promise<{ caminho: string }>;
   sair(): Promise<void>;
   compartilhar(opcoes: { texto: string }): Promise<void>;
   desbloquear(): Promise<{ liberado: boolean; semBloqueio: boolean }>;
@@ -58,7 +63,7 @@ export function mensagemDe(erro: unknown): string {
 
 /** Chamada assinada à API, feita pelo código nativo. */
 export async function api<T>(
-  metodo: 'GET' | 'POST' | 'DELETE',
+  metodo: 'GET' | 'POST' | 'PUT' | 'DELETE',
   caminho: string,
   corpo?: unknown,
 ): Promise<T> {

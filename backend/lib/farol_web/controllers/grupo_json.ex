@@ -10,6 +10,7 @@ defmodule FarolWeb.GrupoJSON do
           %{
             id: aparelho.id,
             nome: aparelho.nome,
+            foto_hash: aparelho.foto_hash,
             entrou_em: aparelho.inserted_at,
             este: aparelho.id == este_id
           }

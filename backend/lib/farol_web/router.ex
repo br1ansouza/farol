@@ -27,6 +27,10 @@ defmodule FarolWeb.Router do
     post "/grupo/destrancar", GrupoController, :destrancar
     post "/grupo/chave", GrupoController, :trocar_chave
     delete "/aparelhos/:id", AparelhoController, :delete
+    get "/aparelhos/:id/foto/:tamanho", PerfilController, :foto
+    put "/perfil", PerfilController, :renomear
+    put "/perfil/foto", PerfilController, :trocar_foto
+    delete "/perfil/foto", PerfilController, :remover_foto
     get "/eventos", EventoController, :index
     post "/posicoes", PosicaoController, :create
   end
