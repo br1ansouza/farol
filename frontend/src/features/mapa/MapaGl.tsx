@@ -23,6 +23,17 @@ setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url)
 const ESTILO_ESCURO = 'https://tiles.openfreemap.org/styles/dark';
 const ESTILO_CLARO = 'https://tiles.openfreemap.org/styles/positron';
 
+// Mesma escala de grafite da interface (Radix slate escuro), um degrau por papel.
+const CORES_DO_MAPA = {
+  fundo: '#212225',
+  construcao: '#272a2d',
+  rua: '#43484e',
+  ruaPrincipal: '#696e77',
+  rotulo: '#777b84',
+  rotuloForte: '#b0b4ba',
+  agua: '#1b2733',
+};
+
 const temaEscuro = () => window.matchMedia('(prefers-color-scheme: dark)').matches;
 const estilo = () => (temaEscuro() ? ESTILO_ESCURO : ESTILO_CLARO);
 
@@ -35,22 +46,37 @@ function realcarRuas(instancia: Instancia) {
 
   for (const camada of instancia.getStyle().layers) {
     const principal = /motorway|trunk|primary/.test(camada.id);
-    if (camada.type === 'line' && /highway|road|street|bridge|tunnel/.test(camada.id)) {
+    if (camada.type === 'background') {
+      instancia.setPaintProperty(camada.id, 'background-color', CORES_DO_MAPA.fundo);
+    } else if (camada.type === 'line' && /highway|road|street|bridge|tunnel/.test(camada.id)) {
       if (!/casing|outline/.test(camada.id)) {
-        instancia.setPaintProperty(camada.id, 'line-color', principal ? '#5c5c5c' : '#3d3d3d');
+        instancia.setPaintProperty(
+          camada.id,
+          'line-color',
+          principal ? CORES_DO_MAPA.ruaPrincipal : CORES_DO_MAPA.rua,
+        );
       }
     } else if (camada.type === 'symbol') {
-      instancia.setPaintProperty(camada.id, 'text-color', principal ? '#b5b5b5' : '#8a8a8a');
-      instancia.setPaintProperty(camada.id, 'text-halo-color', '#000000');
-    } else if (camada.type === 'fill' && /water/.test(camada.id)) {
-      instancia.setPaintProperty(camada.id, 'fill-color', '#1c2326');
+      instancia.setPaintProperty(
+        camada.id,
+        'text-color',
+        principal ? CORES_DO_MAPA.rotuloForte : CORES_DO_MAPA.rotulo,
+      );
+      instancia.setPaintProperty(camada.id, 'text-halo-color', CORES_DO_MAPA.fundo);
+    } else if (camada.type === 'fill') {
+      // Quadras e construções um degrau acima do fundo; água num tom próprio.
+      instancia.setPaintProperty(
+        camada.id,
+        'fill-color',
+        /water/.test(camada.id) ? CORES_DO_MAPA.agua : CORES_DO_MAPA.construcao,
+      );
     }
   }
 }
 
 /** Lugares por baixo, traçado por cima; os aparelhos são marcadores HTML acima de tudo. */
 function adicionarCamadas(instancia: Instancia) {
-  const cor = temaEscuro() ? '#ffffff' : '#000000';
+  const cor = temaEscuro() ? '#edeef0' : '#1c2024';
   const vazio = { type: 'FeatureCollection' as const, features: [] };
 
   instancia.addSource(FONTE_DE_LUGARES, { type: 'geojson', data: vazio });
@@ -58,13 +84,13 @@ function adicionarCamadas(instancia: Instancia) {
     id: 'lugares-area',
     type: 'fill',
     source: FONTE_DE_LUGARES,
-    paint: { 'fill-color': '#8a8a8a', 'fill-opacity': 0.1 },
+    paint: { 'fill-color': '#b0b4ba', 'fill-opacity': 0.1 },
   });
   instancia.addLayer({
     id: 'lugares-contorno',
     type: 'line',
     source: FONTE_DE_LUGARES,
-    paint: { 'line-color': '#8a8a8a', 'line-width': 1.5 },
+    paint: { 'line-color': '#b0b4ba', 'line-width': 1.5 },
   });
 
   instancia.addSource(FONTE_DO_TRACADO, { type: 'geojson', data: vazio });
