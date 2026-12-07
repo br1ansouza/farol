@@ -17,7 +17,9 @@ defmodule Farol.Acesso do
   @prazo_aberto_s 24 * 60 * 60
 
   @tentativas_por_ip 10
-  @tentativas_globais 200
+  # Falhas somadas de todas as origens. Só conta chave bem formada que não abriu
+  # nada: lixo enviado de muitos endereços não tranca a entrada de quem tem a chave.
+  @falhas_globais 200
   @janela_s 15 * 60
 
   @tolerancia_do_relogio_s 120
@@ -30,7 +32,8 @@ defmodule Farol.Acesso do
   única vez.
   """
   def criar_grupo(segredo, nome_do_grupo, atributos_do_aparelho, ip) do
-    with :ok <- limitar({:criar, ip}, @tentativas_por_ip),
+    with :ok <- limitar({:criar, origem(ip)}, @tentativas_por_ip),
+         :ok <- sem_excesso_de_falhas(:criar_global),
          :ok <- conferir_segredo(segredo),
          {:ok, nome_do_grupo} <- nome(nome_do_grupo),
          {:ok, nome, chave_publica} <- dados_do_aparelho(atributos_do_aparelho) do
@@ -70,14 +73,23 @@ defmodule Farol.Acesso do
   grupo inexistente respondem igual: quem tenta não descobre qual foi o caso.
   """
   def entrar(chave, atributos_do_aparelho, ip) do
-    with :ok <- limitar({:entrar, ip}, @tentativas_por_ip),
-         :ok <- limitar(:entrar_global, @tentativas_globais),
+    with :ok <- limitar({:entrar, origem(ip)}, @tentativas_por_ip),
+         :ok <- sem_excesso_de_falhas(:entrar_global),
          {:ok, nome, chave_publica} <- dados_do_aparelho(atributos_do_aparelho),
-         true <- is_binary(chave) do
-      Repo.transaction(fn -> entrar_no_grupo(chave, nome, chave_publica) end)
+         true <- bem_formada?(chave),
+         {:ok, entrada} <- Repo.transaction(fn -> entrar_no_grupo(chave, nome, chave_publica) end) do
+      {:ok, entrada}
     else
-      {:error, :muitas_tentativas} = erro -> erro
-      _ -> {:error, :recusado}
+      {:error, :recusado} ->
+        # Chave com cara de chave que não abriu grupo nenhum: tentativa de adivinhar.
+        Limite.registrar(:entrar_global, @janela_s)
+        {:error, :recusado}
+
+      {:error, :muitas_tentativas} = erro ->
+        erro
+
+      _ ->
+        {:error, :recusado}
     end
   end
 
@@ -264,9 +276,24 @@ defmodule Farol.Acesso do
          Plug.Crypto.secure_compare(recebido, esperado) do
       :ok
     else
+      Limite.registrar(:criar_global, @janela_s)
       {:error, :recusado}
     end
   end
+
+  defp sem_excesso_de_falhas(chave) do
+    if Limite.bloqueado?(chave, @falhas_globais, @janela_s),
+      do: {:error, :muitas_tentativas},
+      else: :ok
+  end
+
+  # 256 bits em base64url sem preenchimento: sempre 43 caracteres.
+  defp bem_formada?(chave), do: is_binary(chave) and chave =~ ~r/\A[A-Za-z0-9_-]{43}\z/
+
+  # Um assinante IPv6 costuma ter um /64 inteiro: contar por endereço daria a ele
+  # bilhões de tentativas. O limite vale para o prefixo.
+  defp origem({a, b, c, d, _, _, _, _}), do: {a, b, c, d}
+  defp origem(ip), do: ip
 
   defp limitar(chave, maximo) do
     if Limite.permitir?(chave, maximo, @janela_s), do: :ok, else: {:error, :muitas_tentativas}

@@ -120,6 +120,35 @@ defmodule Farol.AcessoTest do
       assert {:error, :recusado} = Acesso.entrar(chave, repetido, ip())
     end
 
+    test "lixo vindo de muitos endereços não tranca a entrada de quem tem a chave" do
+      %{chave: chave} = grupo_fixture()
+
+      for n <- 1..250,
+          do: Acesso.entrar("errada", aparelho_novo(), {10, 0, div(n, 250), rem(n, 250)})
+
+      assert {:ok, _} = Acesso.entrar(chave, aparelho_novo(), ip())
+    end
+
+    test "muitas chaves bem formadas e erradas travam a entrada de todo mundo por um tempo" do
+      %{chave: chave} = grupo_fixture()
+      adivinhada = String.duplicate("a", 43)
+
+      for n <- 1..200,
+          do: Acesso.entrar(adivinhada, aparelho_novo(), {10, 1, div(n, 250), rem(n, 250)})
+
+      assert {:error, :muitas_tentativas} = Acesso.entrar(chave, aparelho_novo(), ip())
+    end
+
+    test "endereços do mesmo prefixo ipv6 contam juntos" do
+      %{chave: chave} = grupo_fixture()
+
+      for n <- 1..10,
+          do: Acesso.entrar("errada", aparelho_novo(), {0x2001, 0xDB8, 1, 2, 0, 0, 0, n})
+
+      assert {:error, :muitas_tentativas} =
+               Acesso.entrar(chave, aparelho_novo(), {0x2001, 0xDB8, 1, 2, 9, 9, 9, 9})
+    end
+
     test "limita força bruta por ip" do
       %{chave: chave} = grupo_fixture()
       origem = ip()
