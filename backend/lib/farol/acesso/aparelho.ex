@@ -10,6 +10,13 @@ defmodule Farol.Acesso.Aparelho do
     field :nome, :string
     field :chave_publica, :binary
     field :foto_hash, :string
+    field :visto_em, :utc_datetime_usec
+    field :ultima_lat, :float
+    field :ultima_lon, :float
+    field :ultima_precisao_m, :float
+    field :ultima_velocidade_ms, :float
+    field :ultimo_estado, :string
+    field :ultima_bateria, :integer
 
     belongs_to :grupo, Farol.Acesso.Grupo
 

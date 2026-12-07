@@ -6,7 +6,6 @@ import { pluginTailwindcss } from '@rsbuild/plugin-tailwindcss';
 
 const rootDir = dirname(fileURLToPath(import.meta.url));
 const WEB_PORT = Number(process.env.WEB_PORT ?? 5173);
-const API_URL = process.env.PUBLIC_API_URL || 'http://127.0.0.1:4000';
 const isProd = process.env.NODE_ENV === 'production';
 
 // Só no pacote final: em desenvolvimento o recarregamento do Rsbuild usa
@@ -16,7 +15,9 @@ const csp = [
   "script-src 'self'",
   "style-src 'self'",
   "img-src 'self' data: blob:",
-  `connect-src 'self' ${new URL(API_URL).origin}`,
+  // O servidor é escolhido por quem usa, então o tempo real aceita qualquer destino com TLS.
+  // Sem TLS, só a própria máquina (desenvolvimento).
+  "connect-src 'self' wss: ws://127.0.0.1:* ws://localhost:*",
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",
@@ -32,9 +33,6 @@ export default defineConfig({
   source: {
     entry: {
       index: './src/app/main.tsx',
-    },
-    define: {
-      'process.env.PUBLIC_API_URL': JSON.stringify(API_URL),
     },
   },
   output: {

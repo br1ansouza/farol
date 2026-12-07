@@ -1,4 +1,6 @@
 defmodule FarolWeb.GrupoJSON do
+  alias Farol.Localizacao.Estado
+
   def grupo(%{grupo: grupo, aparelhos: aparelhos, aceita_novos: aceita_novos}, este_id) do
     %{
       nome: grupo.nome,
@@ -11,6 +13,7 @@ defmodule FarolWeb.GrupoJSON do
             id: aparelho.id,
             nome: aparelho.nome,
             foto_hash: aparelho.foto_hash,
+            estado: Estado.de(aparelho),
             entrou_em: aparelho.inserted_at,
             este: aparelho.id == este_id
           }

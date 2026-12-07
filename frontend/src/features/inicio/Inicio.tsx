@@ -21,6 +21,7 @@ import {
 import { type Diagnostico, localizacao, type Permissao } from '@/lib/localizacao';
 
 interface Props {
+  aoVoltar: () => void;
   aoSairDoGrupo: () => void;
   aoGerarConvite: (chave: string) => void;
   aoAbrirDiagnostico: () => void;
@@ -47,7 +48,7 @@ const nomeDoEstado = { parado: 'Parado', andando: 'Andando', em_veiculo: 'Em ve�
 
 const permissoesNaOrdem: Permissao[] = ['localizacao', 'segundoPlano', 'atividade', 'notificacoes'];
 
-export function Inicio({ aoSairDoGrupo, aoGerarConvite, aoAbrirDiagnostico }: Props) {
+export function Inicio({ aoVoltar, aoSairDoGrupo, aoGerarConvite, aoAbrirDiagnostico }: Props) {
   // Abre com o último estado conhecido e atualiza por trás.
   const [grupo, setGrupo] = useState<Grupo | null>(grupoEmCache);
   const [eventos, setEventos] = useState<Evento[]>([]);
@@ -123,8 +124,17 @@ export function Inicio({ aoSairDoGrupo, aoGerarConvite, aoAbrirDiagnostico }: Pr
 
   return (
     <main className="flex min-h-dvh flex-col gap-6 px-5 pt-[calc(env(safe-area-inset-top)+20px)] pb-[calc(env(safe-area-inset-bottom)+12px)]">
-      <header className="flex flex-col gap-5">
-        <Marca />
+      <header className="flex flex-col gap-3">
+        <div className="flex items-center justify-between">
+          <Marca />
+          <button
+            type="button"
+            onClick={aoVoltar}
+            className="-mr-3 min-h-12 px-3 text-body text-ink-soft active:opacity-70"
+          >
+            Mapa
+          </button>
+        </div>
         <h1 className="font-semibold text-ink text-title">{grupo?.nome ?? 'Grupo'}</h1>
       </header>
 

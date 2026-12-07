@@ -86,9 +86,12 @@ object Api {
             conexao.instanceFollowRedirects = false
             conexao.setRequestProperty("accept", "application/json")
             cabecalhos.forEach { (nome, valor) -> conexao.setRequestProperty(nome, valor) }
+            if (metodo != "GET") {
+                // Sempre JSON, mesmo sem corpo: o servidor recusa qualquer outro tipo.
+                conexao.setRequestProperty("content-type", "application/json")
+            }
             if (corpo != null) {
                 conexao.doOutput = true
-                conexao.setRequestProperty("content-type", "application/json")
                 conexao.outputStream.use { it.write(corpo.toByteArray()) }
             }
             val status = conexao.responseCode

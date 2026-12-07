@@ -159,7 +159,19 @@ defmodule Farol.Acesso do
         |> Multi.insert(:evento, evento(alvo, tipo))
         |> Repo.transaction()
 
-      Phoenix.PubSub.broadcast(Farol.PubSub, "aparelho:#{alvo.id}", :removido)
+      # Derruba na hora o socket do aparelho removido, se estiver aberto.
+      Phoenix.PubSub.broadcast(Farol.PubSub, "aparelho:#{alvo.id}", %Phoenix.Socket.Broadcast{
+        topic: "aparelho:#{alvo.id}",
+        event: "disconnect",
+        payload: %{}
+      })
+
+      Phoenix.PubSub.broadcast(Farol.PubSub, "grupo:#{alvo.grupo_id}", %Phoenix.Socket.Broadcast{
+        topic: "grupo:#{alvo.grupo_id}",
+        event: "aparelho_saiu",
+        payload: %{id: alvo.id}
+      })
+
       :ok
     else
       _ -> {:error, :nao_encontrado}
