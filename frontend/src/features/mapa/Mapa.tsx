@@ -5,7 +5,6 @@ import { Avatar } from '@/components/Avatar';
 import { EstadoDoServidor } from '@/components/EstadoDoServidor';
 import { FolhaDeHistorico } from '@/features/historico/FolhaDeHistorico';
 import { FolhaDeLugares } from '@/features/lugares/FolhaDeLugares';
-import { FolhaDePercursos } from '@/features/percursos/FolhaDePercursos';
 import { CompositorDeRecado } from '@/features/recados/CompositorDeRecado';
 import { RecadosRecebidos } from '@/features/recados/RecadosRecebidos';
 import { ForaDoGrupo } from '@/lib/acesso';
@@ -42,11 +41,10 @@ interface Props {
   aoAbrirAtualizacao: () => void;
 }
 
-type Aba = 'aparelhos' | 'percursos' | 'lugares';
+type Aba = 'aparelhos' | 'lugares';
 
 const abas: { aba: Aba; rotulo: string }[] = [
   { aba: 'aparelhos', rotulo: 'Aparelhos' },
-  { aba: 'percursos', rotulo: 'Percursos' },
   { aba: 'lugares', rotulo: 'Lugares' },
 ];
 
@@ -331,7 +329,7 @@ export function Mapa({
               aoFechar={verTodos}
               aoVerHistorico={() => setHistoricoDe(escolhido.id)}
               aoMandarRecado={() => setRecadoPara(escolhido.id)}
-              ultimoPercurso={percursos.find((percurso) => percurso.aparelho_id === escolhido.id)}
+              percursos={percursos.filter((percurso) => percurso.aparelho_id === escolhido.id)}
             />
           </div>
         ) : (
@@ -392,10 +390,6 @@ export function Mapa({
                 </nav>
 
                 <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-1">
-                  {aba === 'percursos' && (
-                    <FolhaDePercursos percursos={percursos} aparelhos={aparelhos} />
-                  )}
-
                   {aba === 'lugares' && (
                     <FolhaDeLugares
                       lugares={lugares}

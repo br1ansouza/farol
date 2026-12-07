@@ -24,13 +24,15 @@ export function RecadosRecebidos({ recados, aoResponder, aoFechar }: Props) {
           <div className="min-w-0 flex-1">
             <p className="truncate text-caption text-ink-soft">{recado.de ?? 'Alguém do grupo'}</p>
             <p className="break-words font-medium text-body text-ink">{recado.texto}</p>
-            <button
-              type="button"
-              onClick={() => aoResponder(recado.de_id)}
-              className="-ml-1 min-h-12 px-1 text-body text-ink-soft active:opacity-70"
-            >
-              Responder
-            </button>
+            {!recado.automatica && (
+              <button
+                type="button"
+                onClick={() => aoResponder(recado.de_id)}
+                className="-ml-1 min-h-12 px-1 text-body text-ink-soft active:opacity-70"
+              >
+                Responder
+              </button>
+            )}
           </div>
           <button
             type="button"

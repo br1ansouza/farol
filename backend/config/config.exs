@@ -28,13 +28,16 @@ config :logger, :default_formatter,
   format: "$time $metadata[$level] $message\n",
   metadata: [:request_id]
 
+# Criar grupo não pede segredo: o que segura o abuso é a cota por dia, por origem
+# (IP, ou /64 em IPv6) e no servidor inteiro.
+config :farol, grupos_por_dia: [por_origem: 3, no_servidor: 30]
+
 # Coordenada e credencial nunca aparecem no log de parâmetros.
 config :phoenix, :filter_parameters, [
   "posicoes",
   "lat",
   "lon",
   "chave",
-  "segredo",
   "assinatura",
   "foto",
   "token",

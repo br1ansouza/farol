@@ -57,12 +57,10 @@ class FarolAcessoPlugin : Plugin() {
     @PluginMethod
     fun criarGrupo(call: PluginCall) {
         val servidor = servidorDe(call) ?: return
-        val segredo = call.getString("segredo").orEmpty()
         val nomeDoGrupo = call.getString("nomeDoGrupo").orEmpty()
         val nomeDoAparelho = call.getString("nomeDoAparelho").orEmpty()
 
         val corpo = JSONObject()
-            .put("segredo", segredo)
             .put("nome", nomeDoGrupo)
             .put("aparelho", JSONObject().put("nome", nomeDoAparelho).put("chave_publica", Credencial.gerar()))
 

@@ -76,7 +76,7 @@ export function App() {
         nomeSugerido={estado.nomeSugerido}
         convite={estado.convite}
         aoEntrar={({ chave }) => {
-          // Quem acabou de digitar a chave ou o segredo já provou quem é.
+          // Quem acabou de criar o grupo ou digitar a chave já provou quem é.
           setLiberado(true);
           setChaveNova(chave);
           // Quem acabou de entrar ainda não compartilha nada: o próximo passo são as permissões.

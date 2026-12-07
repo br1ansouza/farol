@@ -48,7 +48,9 @@ defmodule Farol.Localizacao.Limpeza do
           ultimo_estado: nil,
           estado_desde: nil,
           ultima_bateria: nil,
-          lugar_id: nil
+          lugar_id: nil,
+          lugar_desde: nil,
+          permanencia_avisada_dias: 0
         ]
       )
 

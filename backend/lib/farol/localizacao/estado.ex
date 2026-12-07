@@ -8,6 +8,7 @@ defmodule Farol.Localizacao.Estado do
   import Ecto.Query
 
   alias Farol.Acesso.Aparelho
+  alias Farol.Localizacao.Permanencia
   alias Farol.Lugares
   alias Farol.Lugares.Lugar
   alias Farol.Repo
@@ -29,12 +30,8 @@ defmodule Farol.Localizacao.Estado do
     lugar = Lugares.em(grupo_id, posicao.lat, posicao.lon, posicao.precisao_m)
     lugar_id = lugar && lugar.id
 
-    # "Em Casa há 2 h": o relógio só zera quando muda o estado ou o lugar.
-    desde =
-      if anterior.ultimo_estado == posicao.estado and anterior.lugar_id == lugar_id and
-           anterior.estado_desde,
-         do: anterior.estado_desde,
-         else: posicao.registrada_em
+    desde = estado_desde(anterior, posicao, lugar_id)
+    {lugar_desde, avisada} = permanencia(anterior, posicao, lugar_id)
 
     # Lote atrasado (fila de quando estava sem rede) não sobrescreve estado mais novo.
     consulta =
@@ -45,7 +42,13 @@ defmodule Farol.Localizacao.Estado do
 
     case Repo.update_all(consulta,
            # Posição nova significa que o aparelho voltou a compartilhar.
-           set: [{:lugar_id, lugar_id}, {:estado_desde, desde}, {:pausado, false} | mudancas]
+           set: [
+             {:lugar_id, lugar_id},
+             {:lugar_desde, lugar_desde},
+             {:permanencia_avisada_dias, avisada},
+             {:estado_desde, desde},
+             {:pausado, false} | mudancas
+           ]
          ) do
       {1, [aparelho]} ->
         estado = de(%{aparelho | lugar: lugar})
@@ -56,10 +59,32 @@ defmodule Farol.Localizacao.Estado do
           Map.put(estado, :id, aparelho.id)
         )
 
+        Permanencia.conferir(aparelho, lugar, posicao.registrada_em)
+
       _ ->
         :ok
     end
   end
+
+  # "Em Casa há 2 h": o relógio só zera quando muda o estado ou o lugar.
+  defp estado_desde(anterior, posicao, lugar_id) do
+    if anterior.ultimo_estado == posicao.estado and anterior.lugar_id == lugar_id and
+         anterior.estado_desde,
+       do: anterior.estado_desde,
+       else: posicao.registrada_em
+  end
+
+  # A permanência no lugar não zera quando a pessoa só anda dentro dele.
+  defp permanencia(
+         %{lugar_id: mesmo, lugar_desde: %DateTime{} = desde} = anterior,
+         _posicao,
+         mesmo
+       )
+       when not is_nil(mesmo),
+       do: {desde, anterior.permanencia_avisada_dias}
+
+  defp permanencia(_anterior, _posicao, nil), do: {nil, 0}
+  defp permanencia(_anterior, posicao, _lugar_id), do: {posicao.registrada_em, 0}
 
   @doc "Marca o aparelho como pausado (ou de volta) e avisa o grupo."
   def pausar(%Aparelho{} = aparelho, pausado) when is_boolean(pausado) do

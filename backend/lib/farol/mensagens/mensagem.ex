@@ -9,6 +9,7 @@ defmodule Farol.Mensagens.Mensagem do
   schema "mensagens" do
     field :texto, :string
     field :entregue_em, :utc_datetime_usec
+    field :automatica, :boolean, default: false
 
     belongs_to :grupo, Farol.Acesso.Grupo
     belongs_to :de, Farol.Acesso.Aparelho
