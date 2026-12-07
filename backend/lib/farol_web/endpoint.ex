@@ -18,6 +18,10 @@ defmodule FarolWeb.Endpoint do
     plug Phoenix.Ecto.CheckRepoStatus, otp_app: :farol
   end
 
+  # Atrás de um proxy confiável, o IP de quem chama vem do cabeçalho; sem isso o
+  # limite de tentativas por IP contaria o proxy inteiro como uma pessoa só.
+  plug Plug.RewriteOn, {__MODULE__, :cabecalhos_do_proxy, []}
+
   plug Plug.RequestId
   plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
 
@@ -30,4 +34,9 @@ defmodule FarolWeb.Endpoint do
 
   plug Plug.Head
   plug FarolWeb.Router
+
+  @doc false
+  def cabecalhos_do_proxy do
+    if Application.get_env(:farol, :proxy_confiavel, false), do: [:x_forwarded_for], else: []
+  end
 end

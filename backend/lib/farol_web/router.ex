@@ -3,6 +3,16 @@ defmodule FarolWeb.Router do
 
   pipeline :api do
     plug :accepts, ["json"]
+    plug :cabecalhos_de_seguranca
+  end
+
+  # Nada daqui é página: o navegador não deve adivinhar tipo, enquadrar nem repassar a origem.
+  defp cabecalhos_de_seguranca(conn, _opcoes) do
+    conn
+    |> put_resp_header("x-content-type-options", "nosniff")
+    |> put_resp_header("x-frame-options", "DENY")
+    |> put_resp_header("referrer-policy", "no-referrer")
+    |> put_resp_header("content-security-policy", "default-src 'none'; frame-ancestors 'none'")
   end
 
   scope "/api", FarolWeb do
