@@ -10,8 +10,8 @@ services:
     rootDir: backend
     # Com rootDir definido, o caminho é relativo a ele.
     dockerfilePath: ./Dockerfile
-    # O plano gratuito não tem comando de pré-deploy: a migração roda antes de subir.
-    dockerCommand: sh -c "/app/bin/migrate && /app/bin/server"
+    # O plano gratuito não tem comando de pré-deploy: o comando padrão da imagem
+    # (/app/bin/iniciar) aplica as migrações antes de subir.
     healthCheckPath: /api/saude
     envVars:
       - key: PORT
