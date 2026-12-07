@@ -5,6 +5,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 
 data class PosicaoNaFila(
     val id: String,
@@ -54,7 +55,8 @@ class Fila private constructor(context: Context) :
             bateria?.let { put("bateria", it) }
         }
         writableDatabase.insert("posicoes", null, valores)
-        apararSeCheia()
+        // Contar a fila a cada posição seria trabalho à toa; de tempos em tempos basta.
+        if (insercoes.incrementAndGet() % INTERVALO_DA_CONFERENCIA == 0L) apararSeCheia()
     }
 
     fun proximas(limite: Int): List<PosicaoNaFila> = ler("em_ms ASC", limite)
@@ -111,6 +113,8 @@ class Fila private constructor(context: Context) :
 
     companion object {
         private const val LIMITE = 20_000L
+        private const val INTERVALO_DA_CONFERENCIA = 200L
+        private val insercoes = AtomicLong()
 
         @Volatile
         private var instancia: Fila? = null

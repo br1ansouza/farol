@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.BatteryManager
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
@@ -31,6 +32,9 @@ object Atuadores {
 
     private const val ID_DA_CERCA = "parado"
     private const val TRABALHO_DE_ENVIO = "envio_de_posicoes"
+
+    @Volatile
+    private var envioMarcadoPara = 0L
 
     private val ATIVIDADES_OBSERVADAS = listOf(
         DetectedActivity.IN_VEHICLE,
@@ -168,6 +172,13 @@ object Atuadores {
     }
 
     private fun agendarEnvio(context: Context, atrasoS: Long, substituir: Boolean) {
+        // Em percurso chega uma posição a cada poucos segundos; com um envio já marcado
+        // para antes, não há por que acordar o agendador de novo.
+        val agora = SystemClock.elapsedRealtime()
+        val alvo = agora + TimeUnit.SECONDS.toMillis(atrasoS)
+        if (!substituir && envioMarcadoPara in agora..alvo) return
+        envioMarcadoPara = alvo
+
         val pedido = OneTimeWorkRequest.Builder(Envio::class.java)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .setInitialDelay(atrasoS, TimeUnit.SECONDS)
