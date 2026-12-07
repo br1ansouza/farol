@@ -4,14 +4,15 @@ import { Botao } from '@/components/Botao';
 import { Campo } from '@/components/Campo';
 import { Marca } from '@/components/Marca';
 import { Aviso, Tela } from '@/components/Tela';
-import { acesso, hostDe, lerConvite, mensagemDe } from '@/lib/acesso';
+import { acesso, lerConvite, mensagemDe } from '@/lib/acesso';
+import { SERVIDOR } from '@/lib/config';
 
 type Modo = 'escolha' | 'entrar' | 'criar';
 
 interface Props {
   nomeSugerido: string;
   convite: string | null;
-  aoEntrar: (resultado: { chave: string | null; servidor: string }) => void;
+  aoEntrar: (resultado: { chave: string | null }) => void;
 }
 
 export function Entrada({ nomeSugerido, convite, aoEntrar }: Props) {
@@ -42,7 +43,7 @@ export function Entrada({ nomeSugerido, convite, aoEntrar }: Props) {
       <section className="flex flex-1 flex-col justify-center gap-2">
         <h2 className="font-medium text-body text-ink">Este aparelho ainda não está em um grupo</h2>
         <p className="max-w-[34ch] text-body text-ink-soft">
-          Entre com a chave que alguém do grupo mandou, ou crie um grupo novo no seu servidor.
+          Entre com a chave que alguém do grupo mandou, ou crie um grupo novo.
         </p>
       </section>
 
@@ -56,34 +57,25 @@ export function Entrada({ nomeSugerido, convite, aoEntrar }: Props) {
   );
 }
 
-function Entrar({
-  nomeSugerido,
-  convite,
-  aoVoltar,
-  aoEntrar,
-}: Omit<Props, 'convite'> & { convite: string | null; aoVoltar: () => void }) {
-  const lido = convite ? lerConvite(convite) : {};
-  const [texto, setTexto] = useState(lido.chave ?? '');
-  const [servidor, setServidor] = useState(lido.servidor ?? '');
+function Entrar({ nomeSugerido, convite, aoVoltar, aoEntrar }: Props & { aoVoltar: () => void }) {
+  const [texto, setTexto] = useState((convite && lerConvite(convite)) ?? '');
   const [nome, setNome] = useState(nomeSugerido);
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
-  // Colar o link inteiro preenche chave e servidor de uma vez.
-  const aoMudarChave = (valor: string) => {
-    const convite = lerConvite(valor);
-    setTexto(convite.chave ?? valor);
-    if (convite.servidor) setServidor(convite.servidor);
-  };
-
   const enviar = async (evento: FormEvent) => {
     evento.preventDefault();
     setErro(null);
+    // Colar a mensagem inteira com o link também vale: a chave é tirada de dentro dela.
+    const chave = lerConvite(texto);
+    if (!chave) {
+      setErro('Isso não parece uma chave de grupo. Cole a chave ou o link do convite inteiro.');
+      return;
+    }
     setEnviando(true);
     try {
-      const urlDoServidor = servidor.trim().replace(/\/+$/, '');
-      await acesso.entrar({ urlDoServidor, chave: texto.trim(), nomeDoAparelho: nome.trim() });
-      aoEntrar({ chave: null, servidor: urlDoServidor });
+      await acesso.entrar({ urlDoServidor: SERVIDOR, chave, nomeDoAparelho: nome.trim() });
+      aoEntrar({ chave: null });
     } catch (falha) {
       setErro(mensagemDe(falha));
       setEnviando(false);
@@ -97,26 +89,10 @@ function Entrar({
         <Campo
           rotulo="Chave ou link do convite"
           value={texto}
-          onChange={(e) => aoMudarChave(e.target.value)}
+          onChange={(e) => setTexto(e.target.value)}
           type="password"
           required
         />
-        <Campo
-          rotulo="Servidor"
-          value={servidor}
-          onChange={(e) => setServidor(e.target.value)}
-          inputMode="url"
-          placeholder="https://"
-          ajuda="Vem preenchido quando você cola o link do convite."
-          required
-        />
-        {hostDe(servidor.trim()) && (
-          <p className="rounded-lg border border-hairline px-4 py-3 text-body text-ink-soft">
-            Este aparelho vai enviar a localização para{' '}
-            <strong className="break-all font-medium text-ink">{hostDe(servidor.trim())}</strong>.
-            Só entre se reconhecer esse endereço.
-          </p>
-        )}
         <Campo
           rotulo="Nome deste aparelho"
           value={nome}
@@ -141,7 +117,6 @@ function Criar({
   aoVoltar,
   aoEntrar,
 }: Pick<Props, 'nomeSugerido' | 'aoEntrar'> & { aoVoltar: () => void }) {
-  const [servidor, setServidor] = useState('');
   const [segredo, setSegredo] = useState('');
   const [grupo, setGrupo] = useState('');
   const [nome, setNome] = useState(nomeSugerido);
@@ -153,14 +128,13 @@ function Criar({
     setErro(null);
     setEnviando(true);
     try {
-      const urlDoServidor = servidor.trim().replace(/\/+$/, '');
       const { chave } = await acesso.criarGrupo({
-        urlDoServidor,
+        urlDoServidor: SERVIDOR,
         segredo: segredo.trim(),
         nomeDoGrupo: grupo.trim(),
         nomeDoAparelho: nome.trim(),
       });
-      aoEntrar({ chave, servidor: urlDoServidor });
+      aoEntrar({ chave });
     } catch (falha) {
       setErro(mensagemDe(falha));
       setEnviando(false);
@@ -172,27 +146,12 @@ function Criar({
       {erro && <Aviso>{erro}</Aviso>}
       <form onSubmit={enviar} className="flex flex-1 flex-col gap-4">
         <Campo
-          rotulo="Servidor"
-          value={servidor}
-          onChange={(e) => setServidor(e.target.value)}
-          inputMode="url"
-          placeholder="https://"
-          required
-        />
-        <Campo
-          rotulo="Segredo de instalação"
-          value={segredo}
-          onChange={(e) => setSegredo(e.target.value)}
-          type="password"
-          ajuda="Definido por quem publicou o servidor."
-          required
-        />
-        <Campo
           rotulo="Nome do grupo"
           value={grupo}
           onChange={(e) => setGrupo(e.target.value)}
           autoCapitalize="sentences"
           maxLength={80}
+          placeholder="Família"
           required
         />
         <Campo
@@ -201,6 +160,14 @@ function Criar({
           onChange={(e) => setNome(e.target.value)}
           autoCapitalize="sentences"
           maxLength={80}
+          required
+        />
+        <Campo
+          rotulo="Segredo de instalação"
+          value={segredo}
+          onChange={(e) => setSegredo(e.target.value)}
+          type="password"
+          ajuda="Só quem publicou o Farol tem. Impede que qualquer pessoa crie grupos."
           required
         />
         <div className="mt-auto pt-4">

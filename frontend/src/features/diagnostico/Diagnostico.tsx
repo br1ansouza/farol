@@ -182,6 +182,11 @@ export function Diagnostico({ aoVoltar }: { aoVoltar: () => void }) {
               concedida={dados.permissoes.isentoDeBateria}
               aoPedir={() => executar(() => localizacao.pedirIsencaoDeBateria())}
             />
+            <LinhaDePermissao
+              rotulo="Não pausar por falta de uso"
+              concedida={dados.permissoes.livreDePausaPorDesuso}
+              aoPedir={() => executar(() => localizacao.pedirSemPausaPorDesuso())}
+            />
           </Secao>
 
           <Secao titulo="Contadores">

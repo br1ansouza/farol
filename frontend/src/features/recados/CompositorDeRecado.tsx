@@ -1,9 +1,7 @@
-import { Send } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
+import { X } from 'lucide-react';
+import { useState } from 'react';
 
-import { Avatar } from '@/components/Avatar';
 import { useAvisar } from '@/components/Avisos';
-import { Botao } from '@/components/Botao';
 import { mensagemDe } from '@/lib/acesso';
 import { type Aparelho, enviarRecado } from '@/lib/grupo';
 
@@ -12,9 +10,7 @@ interface Props {
   aoFechar: () => void;
 }
 
-const MAXIMO = 60;
-
-// Um toque e está enviado; o campo de texto é para o que não está na lista.
+// Só recados prontos, sem campo de texto: o Farol não é um app de conversa.
 const PRONTOS = [
   'Oi 👋',
   'Te amo ❤️',
@@ -24,11 +20,12 @@ const PRONTOS = [
   'Me liga 📞',
   'Tudo bem?',
   '😂',
+  'Cuidado ⚠️',
+  '👍',
 ];
 
-/** Recado curto para uma pessoa do grupo. Chega como notificação no aparelho dela. */
+/** Recado pronto para uma pessoa do grupo: arrasta para o lado, toca e está enviado. */
 export function CompositorDeRecado({ para, aoFechar }: Props) {
-  const [texto, setTexto] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const avisar = useAvisar();
@@ -46,66 +43,43 @@ export function CompositorDeRecado({ para, aoFechar }: Props) {
     }
   };
 
-  const aoEnviarTexto = (evento: FormEvent) => {
-    evento.preventDefault();
-    if (texto.trim()) void enviar(texto.trim());
-  };
-
   return (
-    <div className="flex flex-col gap-4 px-5 pt-4 pb-4">
-      <div className="flex items-center gap-3">
-        <Avatar aparelhoId={para.id} nome={para.nome} fotoHash={para.foto_hash} tamanho={40} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-medium text-body text-ink">Recado para {para.nome}</p>
-          <p className="text-caption text-ink-faint">Aparece como notificação no aparelho dela.</p>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        {PRONTOS.map((pronto) => (
-          <button
-            key={pronto}
-            type="button"
-            disabled={enviando}
-            onClick={() => enviar(pronto)}
-            className="min-h-12 rounded-full border border-hairline bg-surface px-4 text-body text-ink active:opacity-70 disabled:opacity-40"
-          >
-            {pronto}
-          </button>
-        ))}
-      </div>
-
-      <form onSubmit={aoEnviarTexto} className="flex items-center gap-2">
-        <label className="min-w-0 flex-1">
-          <span className="sr-only">Escrever recado</span>
-          <input
-            value={texto}
-            onChange={(e) => setTexto(e.target.value)}
-            maxLength={MAXIMO}
-            placeholder="Escrever um recado curto"
-            autoComplete="off"
-            className="min-h-12 w-full rounded-full border border-hairline bg-surface px-4 text-body text-ink placeholder:text-ink-faint"
-          />
-        </label>
+    <div className="flex flex-col gap-3 pt-3 pb-4">
+      <div className="flex items-center justify-between gap-3 pr-2 pl-5">
+        <p className="min-w-0 truncate text-body text-ink-soft">
+          Recado para <span className="font-medium text-ink">{para.nome}</span>
+        </p>
         <button
-          type="submit"
-          aria-label="Enviar recado"
-          disabled={enviando || !texto.trim()}
-          className="flex size-12 shrink-0 items-center justify-center rounded-full bg-ink text-bg active:opacity-70 disabled:opacity-40"
+          type="button"
+          aria-label="Cancelar recado"
+          onClick={aoFechar}
+          className="flex size-12 shrink-0 items-center justify-center text-ink-soft active:opacity-70"
         >
-          <Send size={20} aria-hidden="true" />
+          <X size={22} aria-hidden="true" />
         </button>
-      </form>
+      </div>
+
+      {/* Carrossel: uma linha só, que rola para o lado e encaixa em cada recado. */}
+      <ul className="flex snap-x snap-mandatory gap-2 overflow-x-auto scroll-px-5 px-5 pb-1">
+        {PRONTOS.map((pronto) => (
+          <li key={pronto} className="shrink-0 snap-start">
+            <button
+              type="button"
+              disabled={enviando}
+              onClick={() => enviar(pronto)}
+              className="flex h-20 min-w-24 items-center justify-center rounded-2xl border border-hairline bg-surface px-5 font-medium text-body text-ink active:opacity-70 disabled:opacity-40"
+            >
+              {pronto}
+            </button>
+          </li>
+        ))}
+      </ul>
 
       {erro && (
-        <p role="alert" className="text-body text-ink">
+        <p role="alert" className="px-5 text-body text-ink">
           {erro}
         </p>
       )}
-
-      <Botao disabled={enviando} onClick={aoFechar}>
-        Cancelar
-      </Botao>
     </div>
   );
 }

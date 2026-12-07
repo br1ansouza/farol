@@ -1,6 +1,6 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 
-import { Map as Instancia, Marker, setWorkerUrl } from 'maplibre-gl';
+import { AttributionControl, Map as Instancia, Marker, setWorkerUrl } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -122,13 +122,21 @@ export function MapaGl({ aparelhos, selecionado, margemInferior, aoEscolher }: P
       style: estilo(),
       center: [-47.9, -15.8],
       zoom: 3,
-      attributionControl: { compact: true },
+      // Os créditos entram à mão, no canto esquerdo: o direito é dos botões de zoom.
+      attributionControl: false,
       // Mapa simples: sem girar e sem inclinar.
       dragRotate: false,
       pitchWithRotate: false,
       touchPitch: false,
     });
+    novo.addControl(new AttributionControl({ compact: true }), 'bottom-left');
     novo.touchZoomRotate.disableRotation();
+    // Os créditos do mapa começam recolhidos: fica só o botão de informação, no canto.
+    novo.once('load', () => {
+      const creditos = recipiente.current?.querySelector('.maplibregl-ctrl-attrib');
+      creditos?.classList.remove('maplibregl-compact-show');
+      creditos?.removeAttribute('open');
+    });
     novo.on('style.load', () => {
       realcarRuas(novo);
       adicionarCamadas(novo);

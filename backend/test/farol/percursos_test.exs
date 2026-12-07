@@ -40,7 +40,7 @@ defmodule Farol.PercursosTest do
         "nome" => "Casa",
         "lat" => -30.5,
         "lon" => -20.25,
-        "raio_m" => 150
+        "raio_m" => 20
       })
 
     {:ok, _} =
@@ -48,7 +48,7 @@ defmodule Farol.PercursosTest do
         "nome" => "Trabalho",
         "lat" => -30.5 + 9_000 / 111_000,
         "lon" => -20.25,
-        "raio_m" => 150
+        "raio_m" => 20
       })
 
     enviar(aparelho, viagem())

@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
@@ -109,6 +110,18 @@ class FarolLocalizacaoPlugin : Plugin() {
         call.resolve()
     }
 
+    /** Abre a tela do Android onde se desliga "pausar atividade do app se não for usado". */
+    @PluginMethod
+    fun pedirSemPausaPorDesuso(call: PluginCall) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Permissoes.livreDePausaPorDesuso(context)) {
+            context.startActivity(
+                Intent(Intent.ACTION_AUTO_REVOKE_PERMISSIONS, Uri.parse("package:${context.packageName}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+        call.resolve()
+    }
+
     @SuppressLint("MissingPermission")
     @PluginMethod
     fun ativar(call: PluginCall) {
@@ -163,5 +176,6 @@ class FarolLocalizacaoPlugin : Plugin() {
         put("atividade", Permissoes.atividade(context))
         put("notificacoes", getPermissionState("notificacoes").toString())
         put("isentoDeBateria", Permissoes.isentoDeBateria(context))
+        put("livreDePausaPorDesuso", Permissoes.livreDePausaPorDesuso(context))
     }
 }

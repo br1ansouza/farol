@@ -8,7 +8,7 @@ defmodule Farol.LugaresTest do
   alias Farol.Lugares
 
   # Coordenadas inventadas, no meio do Atlântico. 0,001 grau de latitude ≈ 111 m.
-  @casa %{"nome" => "Casa 🏠", "lat" => -30.5, "lon" => -20.25, "raio_m" => 150}
+  @casa %{"nome" => "Casa 🏠", "lat" => -30.5, "lon" => -20.25, "raio_m" => 20}
 
   defp posicao(lat, extra \\ %{}) do
     Map.merge(
@@ -33,10 +33,10 @@ defmodule Farol.LugaresTest do
     %{aparelho: aparelho} = grupo_fixture()
 
     assert {:ok, casa} = Lugares.criar(aparelho, @casa)
-    assert [%{nome: "Casa 🏠", raio_m: 150}] = Lugares.listar(aparelho)
+    assert [%{nome: "Casa 🏠", raio_m: 20}] = Lugares.listar(aparelho)
 
-    assert {:ok, %{nome: "Lar", raio_m: 300}} =
-             Lugares.atualizar(aparelho, casa.id, %{@casa | "nome" => "Lar", "raio_m" => 300})
+    assert {:ok, %{nome: "Lar", raio_m: 15}} =
+             Lugares.atualizar(aparelho, casa.id, %{@casa | "nome" => "Lar", "raio_m" => 15})
 
     assert :ok = Lugares.remover(aparelho, casa.id)
     assert Lugares.listar(aparelho) == []
@@ -46,8 +46,8 @@ defmodule Farol.LugaresTest do
     %{aparelho: aparelho} = grupo_fixture()
 
     assert {:error, :invalido} = Lugares.criar(aparelho, %{@casa | "lat" => 91})
-    assert {:error, :invalido} = Lugares.criar(aparelho, %{@casa | "raio_m" => 10})
-    assert {:error, :invalido} = Lugares.criar(aparelho, %{@casa | "raio_m" => 50_000})
+    assert {:error, :invalido} = Lugares.criar(aparelho, %{@casa | "raio_m" => 5})
+    assert {:error, :invalido} = Lugares.criar(aparelho, %{@casa | "raio_m" => 21})
     assert {:error, :invalido} = Lugares.criar(aparelho, %{@casa | "nome" => ""})
     assert {:error, :invalido} = Lugares.criar(aparelho, %{"nome" => "X"})
   end
@@ -67,7 +67,7 @@ defmodule Farol.LugaresTest do
     %{aparelho: aparelho} = grupo_fixture()
     {:ok, _} = Lugares.criar(aparelho, @casa)
 
-    {:ok, _} = Localizacao.registrar_lote(aparelho.id, [posicao(-30.5005)])
+    {:ok, _} = Localizacao.registrar_lote(aparelho.id, [posicao(-30.5001)])
     assert lugar_de(aparelho) == "Casa 🏠"
 
     depois = DateTime.utc_now() |> DateTime.add(5, :second) |> DateTime.to_iso8601()
@@ -108,6 +108,28 @@ defmodule Farol.LugaresTest do
     assert DateTime.diff(desde.(), chegada) == 1800
   end
 
+  test "leitura imprecisa perto do lugar ainda conta como dentro; longe, não" do
+    %{aparelho: aparelho} = grupo_fixture()
+    {:ok, _} = Lugares.criar(aparelho, @casa)
+    em = fn s -> DateTime.utc_now() |> DateTime.add(s, :second) |> DateTime.to_iso8601() end
+
+    # 33 m do centro, raio de 20 m: fora com leitura precisa, dentro com margem de 25 m.
+    perto = fn precisao, s ->
+      posicao(-30.5003, %{"precisao_m" => precisao, "registrada_em" => em.(s)})
+    end
+
+    {:ok, _} = Localizacao.registrar_lote(aparelho.id, [perto.(5.0, -30)])
+    assert lugar_de(aparelho) == nil
+
+    {:ok, _} = Localizacao.registrar_lote(aparelho.id, [perto.(25.0, -20)])
+    assert lugar_de(aparelho) == "Casa 🏠"
+
+    # A tolerância tem teto: leitura muito ruim a 110 m não vira "em casa".
+    longe = posicao(-30.501, %{"precisao_m" => 90.0, "registrada_em" => em.(-10)})
+    {:ok, _} = Localizacao.registrar_lote(aparelho.id, [longe])
+    assert lugar_de(aparelho) == nil
+  end
+
   test "lugar de outro grupo no mesmo ponto não aparece no estado" do
     %{aparelho: de_a} = grupo_fixture("A")
     %{aparelho: de_b} = grupo_fixture("B")
@@ -120,8 +142,8 @@ defmodule Farol.LugaresTest do
 
   test "com dois lugares no mesmo ponto vence o de menor raio" do
     %{aparelho: aparelho} = grupo_fixture()
-    {:ok, _} = Lugares.criar(aparelho, %{@casa | "nome" => "Bairro", "raio_m" => 1_000})
-    {:ok, _} = Lugares.criar(aparelho, @casa)
+    {:ok, _} = Lugares.criar(aparelho, %{@casa | "nome" => "Quintal", "raio_m" => 20})
+    {:ok, _} = Lugares.criar(aparelho, %{@casa | "raio_m" => 10})
 
     {:ok, _} = Localizacao.registrar_lote(aparelho.id, [posicao(-30.5)])
 

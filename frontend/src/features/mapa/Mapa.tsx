@@ -23,6 +23,7 @@ import {
   type Percurso,
   type Recado,
 } from '@/lib/grupo';
+import { localizacao } from '@/lib/localizacao';
 import { mapa } from '@/lib/mapa';
 import { useEstadoDoServidor } from '@/lib/servidor';
 import { acompanharGrupo } from '@/lib/tempoReal';
@@ -37,6 +38,8 @@ interface Props {
   aoAbrirGrupo: () => void;
   aoAbrirDiagnostico: () => void;
   aoAbrirPerfil: () => void;
+  aoPedirPermissoes: () => void;
+  aoAbrirAtualizacao: () => void;
 }
 
 type Aba = 'aparelhos' | 'percursos' | 'lugares';
@@ -59,6 +62,8 @@ export function Mapa({
   aoAbrirGrupo,
   aoAbrirDiagnostico,
   aoAbrirPerfil,
+  aoPedirPermissoes,
+  aoAbrirAtualizacao,
 }: Props) {
   // Abre com o último estado conhecido de cada aparelho; o servidor atualiza por trás.
   const [grupo, setGrupo] = useState<Grupo | null>(grupoEmCache);
@@ -68,12 +73,15 @@ export function Mapa({
 
   const [selecionado, setSelecionado] = useState<string | null>(null);
   const [aberta, setAberta] = useState(false);
+  const [minimizada, setMinimizada] = useState(false);
   const [aba, setAba] = useState<Aba>('aparelhos');
   const [criandoLugar, setCriandoLugar] = useState(false);
   const [historicoDe, setHistoricoDe] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
   const [recadoPara, setRecadoPara] = useState<string | null>(null);
   const [recados, setRecados] = useState<Recado[]>([]);
+  // Nulo enquanto não se sabe: o aviso só aparece com a certeza de que está desligado.
+  const [compartilhando, setCompartilhando] = useState<boolean | null>(null);
 
   const estadoDoServidor = useEstadoDoServidor();
   const folha = useRef<HTMLElement>(null);
@@ -118,6 +126,7 @@ export function Mapa({
       if (document.visibilityState !== 'visible') return;
       void atualizar();
       void conferirRecados();
+      void localizacao.diagnostico().then(({ ativo }) => setCompartilhando(ativo));
     };
     aoVoltar();
     document.addEventListener('visibilitychange', aoVoltar);
@@ -217,10 +226,12 @@ export function Mapa({
     if (destino === 'grupo') return aoAbrirGrupo();
     if (destino === 'diagnostico') return aoAbrirDiagnostico();
     if (destino === 'perfil') return aoAbrirPerfil();
+    if (destino === 'atualizacao') return aoAbrirAtualizacao();
     setSelecionado(null);
     setHistoricoDe(null);
     setCriandoLugar(false);
     setAba(destino);
+    setMinimizada(false);
     setAberta(true);
   };
 
@@ -239,28 +250,25 @@ export function Mapa({
         }}
       />
 
-      {/* Flutuam sobre o mapa: menu de um lado, controles do mapa do outro. */}
+      {/* No topo, sempre: primeiro os avisos, depois o botão do menu. */}
       <div className="pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top)+12px)] z-10 flex flex-col gap-3 px-4">
-        <div className="flex items-start justify-between">
-          <BotaoDoMapa rotulo="Abrir menu" aoTocar={() => setMenu(true)}>
-            <Menu size={22} aria-hidden="true" />
-          </BotaoDoMapa>
-
-          <div className="pointer-events-auto flex flex-col overflow-hidden rounded-2xl border border-hairline bg-bg shadow-lg">
-            <BotaoDeControle rotulo="Aproximar" aoTocar={() => mapa.aproximar()}>
-              <Plus size={22} aria-hidden="true" />
-            </BotaoDeControle>
-            <BotaoDeControle rotulo="Afastar" aoTocar={() => mapa.afastar()}>
-              <Minus size={22} aria-hidden="true" />
-            </BotaoDeControle>
-            <BotaoDeControle rotulo="Mostrar todos no mapa" aoTocar={verTodos}>
-              <Scan size={20} aria-hidden="true" />
-            </BotaoDeControle>
-          </div>
-        </div>
         <div className="pointer-events-auto empty:hidden">
           <EstadoDoServidor aoTentar={() => void atualizar()} />
         </div>
+        {compartilhando === false && (
+          <div className="pointer-events-auto flex items-center gap-3 rounded-2xl border border-hairline bg-bg px-4 py-3 shadow-lg">
+            <p className="min-w-0 flex-1 text-body text-ink">
+              Este aparelho não está compartilhando a localização.
+            </p>
+            <button
+              type="button"
+              onClick={aoPedirPermissoes}
+              className="min-h-12 shrink-0 rounded-lg bg-ink px-4 font-medium text-bg text-body active:opacity-70"
+            >
+              Ativar
+            </button>
+          </div>
+        )}
         <div className="pointer-events-auto empty:hidden">
           <RecadosRecebidos
             recados={recados}
@@ -273,6 +281,25 @@ export function Mapa({
             }}
           />
         </div>
+        <BotaoDoMapa rotulo="Abrir menu" aoTocar={() => setMenu(true)}>
+          <Menu size={22} aria-hidden="true" />
+        </BotaoDoMapa>
+      </div>
+
+      {/* Controles do mapa no canto de baixo, ao alcance do polegar, logo acima da folha. */}
+      <div
+        style={{ bottom: alturaDaFolhaPx + 12 }}
+        className="absolute right-4 z-10 flex flex-col overflow-hidden rounded-2xl border border-hairline bg-bg shadow-lg"
+      >
+        <BotaoDeControle rotulo="Aproximar" aoTocar={() => mapa.aproximar()}>
+          <Plus size={22} aria-hidden="true" />
+        </BotaoDeControle>
+        <BotaoDeControle rotulo="Afastar" aoTocar={() => mapa.afastar()}>
+          <Minus size={22} aria-hidden="true" />
+        </BotaoDeControle>
+        <BotaoDeControle rotulo="Mostrar todos no mapa" aoTocar={verTodos}>
+          <Scan size={20} aria-hidden="true" />
+        </BotaoDeControle>
       </div>
 
       {criandoLugar && (
@@ -304,33 +331,48 @@ export function Mapa({
               aoFechar={verTodos}
               aoVerHistorico={() => setHistoricoDe(escolhido.id)}
               aoMandarRecado={() => setRecadoPara(escolhido.id)}
+              ultimoPercurso={percursos.find((percurso) => percurso.aparelho_id === escolhido.id)}
             />
           </div>
         ) : (
           <>
-            <button
-              type="button"
-              aria-expanded={aberta}
-              onClick={() => {
-                setAberta(!aberta);
-                setCriandoLugar(false);
-              }}
-              className="flex min-h-12 items-center justify-between gap-3 px-5 text-left active:opacity-70"
-            >
-              <span className="min-w-0 truncate font-semibold text-body text-ink">
-                {grupo?.nome ?? 'Grupo'}
-              </span>
-              <span className="flex shrink-0 items-center gap-1 text-caption text-ink-soft">
-                {aberta ? 'Recolher' : 'Ver lista'}
-                {aberta ? (
-                  <ChevronDown size={18} aria-hidden="true" />
+            <div className="flex min-h-12 items-center justify-between gap-2 pr-2 pl-5">
+              {/* O nome do grupo recolhe a folha inteira: sobra só esta linha e o mapa. */}
+              <button
+                type="button"
+                aria-expanded={!minimizada}
+                onClick={() => {
+                  setMinimizada(!minimizada);
+                  setAberta(false);
+                  setCriandoLugar(false);
+                }}
+                className="flex min-h-12 min-w-0 flex-1 items-center gap-2 text-left active:opacity-70"
+              >
+                <span className="min-w-0 truncate font-semibold text-body text-ink">
+                  {grupo?.nome ?? 'Grupo'}
+                </span>
+                {minimizada ? (
+                  <ChevronUp size={18} aria-hidden="true" className="shrink-0 text-ink-soft" />
                 ) : (
-                  <ChevronUp size={18} aria-hidden="true" />
+                  <ChevronDown size={18} aria-hidden="true" className="shrink-0 text-ink-soft" />
                 )}
-              </span>
-            </button>
+                <span className="sr-only">{minimizada ? 'Mostrar aparelhos' : 'Minimizar'}</span>
+              </button>
+              {!minimizada && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAberta(!aberta);
+                    setCriandoLugar(false);
+                  }}
+                  className="min-h-12 shrink-0 px-3 text-caption text-ink-soft active:opacity-70"
+                >
+                  {aberta ? 'Fechar lista' : 'Ver lista'}
+                </button>
+              )}
+            </div>
 
-            {aberta ? (
+            {minimizada ? null : aberta ? (
               <>
                 <nav className="flex gap-1 overflow-x-auto px-2">
                   {abas.map(({ aba: qual, rotulo }) => (

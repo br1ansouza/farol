@@ -16,14 +16,16 @@ interface Props {
   aoMudar: () => Promise<void>;
 }
 
-const RAIOS = [100, 150, 300, 500];
-const ZOOM_NO_LUGAR = 16;
+// Um lugar é uma casa ou um prédio, não o bairro.
+const RAIOS = [10, 15, 20];
+const RAIO_PADRAO = 20;
+const ZOOM_NO_LUGAR = 18;
 
 /** Conteúdo da folha quando o assunto é lugares: a lista, ou o formulário de um lugar novo ou existente. */
 export function FolhaDeLugares({ lugares, criando, aoMudarCriando, aoMudar }: Props) {
   const [editando, setEditando] = useState<Lugar | null>(null);
   const [nome, setNome] = useState('');
-  const [raio, setRaio] = useState(150);
+  const [raio, setRaio] = useState(RAIO_PADRAO);
   const [confirmandoRemocao, setConfirmandoRemocao] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -32,7 +34,7 @@ export function FolhaDeLugares({ lugares, criando, aoMudarCriando, aoMudar }: Pr
   const abrir = (lugar: Lugar | null) => {
     setEditando(lugar);
     setNome(lugar?.nome ?? '');
-    setRaio(lugar?.raio_m ?? 150);
+    setRaio(lugar?.raio_m ?? RAIO_PADRAO);
     setConfirmandoRemocao(false);
     setErro(null);
     // Editar leva a mira para onde o lugar está; quem quiser só trocar o nome não mexe no mapa.
@@ -101,7 +103,7 @@ export function FolhaDeLugares({ lugares, criando, aoMudarCriando, aoMudar }: Pr
         />
         <fieldset className="flex flex-col gap-1.5">
           <legend className="pb-1.5 text-caption text-ink-soft">Raio</legend>
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             {RAIOS.map((opcao) => (
               <Botao
                 key={opcao}

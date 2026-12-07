@@ -11,6 +11,8 @@ export interface Permissoes {
   atividade: boolean;
   notificacoes: 'granted' | 'denied' | 'prompt' | 'prompt-with-rationale';
   isentoDeBateria: boolean;
+  /** O Android não vai tirar as permissões nem parar o app por falta de uso. */
+  livreDePausaPorDesuso: boolean;
 }
 
 export interface PosicaoRecente {
@@ -39,6 +41,7 @@ interface FarolLocalizacaoPlugin {
   diagnostico(): Promise<Diagnostico>;
   pedirPermissao(opcoes: { qual: Permissao }): Promise<Permissoes>;
   pedirIsencaoDeBateria(): Promise<void>;
+  pedirSemPausaPorDesuso(): Promise<void>;
   ativar(): Promise<void>;
   desativar(): Promise<void>;
   simular(opcoes: { evento: EventoSimulado }): Promise<void>;

@@ -8,6 +8,8 @@ const rootDir = dirname(fileURLToPath(import.meta.url));
 const WEB_PORT = Number(process.env.WEB_PORT ?? 5173);
 const isProd = process.env.NODE_ENV === 'production';
 const TILES = 'https://tiles.openfreemap.org';
+// Servidor publicado no Render. Para testar contra a máquina local: PUBLIC_API_URL=http://127.0.0.1:4000.
+const SERVIDOR = process.env.PUBLIC_API_URL || 'https://farol-api-vtcz.onrender.com';
 
 // Só no pacote final: em desenvolvimento o recarregamento do Rsbuild usa
 // WebSocket e estilo embutido, que esta política bloquearia.
@@ -37,6 +39,9 @@ export default defineConfig({
   source: {
     entry: {
       index: './src/app/main.tsx',
+    },
+    define: {
+      'process.env.PUBLIC_API_URL': JSON.stringify(SERVIDOR),
     },
   },
   tools: {

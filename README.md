@@ -14,7 +14,7 @@ Não está na Play Store e não tem cadastro aberto. O APK sai do GitHub e o ser
 
 - Mapa com a posição de cada aparelho do grupo, atualizando na hora enquanto o app está aberto.
 - Estado de cada um: parado, andando ou em veículo, em que lugar está, quando foi visto e a bateria.
-- Lugares com raio (casa, trabalho). O estado passa a dizer "Parado em Casa".
+- Lugares com raio de até 20 m (casa, trabalho). O estado passa a dizer "Em Casa há 2 h".
 - Percursos detectados sozinhos, sem ninguém apertar iniciar: origem, destino, duração, distância, velocidade média e máxima, com o traçado no mapa.
 - Histórico por dia, até dez dias. Depois disso o servidor apaga.
 - Nome e foto por aparelho. Atualização pelo próprio app.
@@ -87,12 +87,12 @@ SEGREDO_DE_INSTALACAO="$(openssl rand -base64 32)" mix phx.server
 
 # app no emulador ou em um aparelho por USB
 cd frontend
-bun run apk:debug
+PUBLIC_API_URL=http://127.0.0.1:4000 bun run apk:debug
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 adb reverse tcp:4000 tcp:4000
 ```
 
-No app, **Criar um grupo** com `http://127.0.0.1:4000` e o segredo que você gerou. Sem TLS só funciona no build de depuração.
+O endereço do servidor entra na montagem (`PUBLIC_API_URL`); sem ele o app aponta para o servidor publicado. No app, **Criar um grupo** com o segredo que você gerou. Sem TLS só funciona no build de depuração.
 
 A tela **Diagnóstico** mostra o estado da coleta, a fila, quantas vezes o GPS ligou e, no build de depuração, simula eventos de atividade.
 
@@ -113,5 +113,4 @@ O APK de release é montado e assinado no GitHub Actions a cada push na `main` e
 ## O que ainda falta
 
 - Medir a bateria em um dia de uso num aparelho de entrada. Sem esse número a parte de localização não está concluída.
-- Publicar o servidor no Render e criar o banco no Neon (o blueprint está pronto).
 - Tiles do mapa próprios. Hoje vêm do OpenFreeMap, que enxerga quais regiões são baixadas.

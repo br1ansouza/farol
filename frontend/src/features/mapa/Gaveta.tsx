@@ -1,6 +1,7 @@
 import {
   Bug,
   ChevronRight,
+  Download,
   type LucideIcon,
   MapPin,
   Route,
@@ -14,7 +15,14 @@ import { Avatar } from '@/components/Avatar';
 import { Marca } from '@/components/Marca';
 import type { Aparelho } from '@/lib/grupo';
 
-export type Destino = 'aparelhos' | 'percursos' | 'lugares' | 'grupo' | 'diagnostico' | 'perfil';
+export type Destino =
+  | 'aparelhos'
+  | 'percursos'
+  | 'lugares'
+  | 'grupo'
+  | 'diagnostico'
+  | 'perfil'
+  | 'atualizacao';
 
 interface Props {
   nomeDoGrupo: string;
@@ -35,6 +43,12 @@ const itens: { destino: Destino; rotulo: string; detalhe: string; icone: LucideI
     rotulo: 'Diagnóstico',
     detalhe: 'Bateria, GPS e fila de envio',
     icone: Bug,
+  },
+  {
+    destino: 'atualizacao',
+    rotulo: 'Atualização',
+    detalhe: 'Procurar versão nova do app',
+    icone: Download,
   },
 ];
 
