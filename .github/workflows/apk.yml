@@ -1,0 +1,113 @@
+name: APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: apk
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: APK de release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Conferir segredos de assinatura
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          faltando=""
+          for nome in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD; do
+            [ -n "${!nome}" ] || faltando="$faltando $nome"
+          done
+          if [ -n "$faltando" ]; then
+            echo "::error::Segredos de assinatura ausentes no repositório:$faltando"
+            exit 1
+          fi
+          keystore_path="$RUNNER_TEMP/farol-release.p12"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore_path"
+          echo "ANDROID_KEYSTORE_PATH=$keystore_path" >> "$GITHUB_ENV"
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .tool-versions
+
+      # A CLI do Capacitor roda em Node, mesmo com o bun instalando e empacotando.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .tool-versions
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: ""
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Empacotar o front
+        env:
+          PUBLIC_API_URL: ${{ vars.PUBLIC_API_URL }}
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+          bunx cap sync android
+
+      - name: Montar o APK assinado
+        working-directory: frontend/android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: farol
+        run: ./gradlew assembleRelease --console=plain
+
+      - name: Verificar a assinatura
+        run: |
+          apksigner=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
+          test -n "$apksigner"
+          "$apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk
+
+      - name: Publicar na release contínua
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk Farol.apk
+          version_code=$((1000 + GITHUB_RUN_NUMBER))
+          version_name="0.1.${GITHUB_RUN_NUMBER}"
+          sha256=$(sha256sum Farol.apk | cut -d' ' -f1)
+          published_at=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
+          printf '{"versionCode":%s,"versionName":"%s","commit":"%s","publishedAt":"%s","sha256":"%s"}\n' \
+            "$version_code" "$version_name" "$GITHUB_SHA" "$published_at" "$sha256" > version.json
+
+          stamp=$(TZ=America/Sao_Paulo date '+%d/%m %H:%M')
+          title="APK — $stamp (${GITHUB_SHA::7})"
+          notes="Build automático de \`${GITHUB_SHA::7}\` em $stamp (horário de Brasília), versão $version_name.
+
+          APK de release assinado com certificado permanente: as próximas versões instalam por cima.
+
+          $(git log -1 --pretty=%s)"
+          if gh release view apk-latest >/dev/null 2>&1; then
+            gh release edit apk-latest --title "$title" --notes "$notes"
+            gh release upload apk-latest Farol.apk version.json --clobber
+          else
+            gh release create apk-latest Farol.apk version.json \
+              --title "$title" \
+              --notes "$notes" \
+              --target "$GITHUB_SHA"
+          fi
