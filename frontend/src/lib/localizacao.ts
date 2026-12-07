@@ -22,7 +22,7 @@ export interface PosicaoRecente {
 
 export interface Diagnostico {
   ativo: boolean;
-  configurado: boolean;
+  membro: boolean;
   estado: Estado;
   coleta: Coleta;
   economia: boolean;
@@ -37,7 +37,6 @@ export interface Diagnostico {
 
 interface FarolLocalizacaoPlugin {
   diagnostico(): Promise<Diagnostico>;
-  configurar(opcoes: { urlDoServidor: string; token: string }): Promise<void>;
   pedirPermissao(opcoes: { qual: Permissao }): Promise<Permissoes>;
   pedirIsencaoDeBateria(): Promise<void>;
   ativar(): Promise<void>;

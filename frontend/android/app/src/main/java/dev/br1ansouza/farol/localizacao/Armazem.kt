@@ -3,7 +3,6 @@ package dev.br1ansouza.farol.localizacao
 import android.content.Context
 import android.content.SharedPreferences
 import org.json.JSONObject
-import java.util.UUID
 
 enum class Contador(val chave: String) {
     GPS_LIGADO("gps_ligado"),
@@ -31,15 +30,18 @@ class Armazem(context: Context) {
         get() = prefs.getString("url_do_servidor", null)
         set(valor) = prefs.edit().putString("url_do_servidor", valor).apply()
 
-    // Provisório: token de desenvolvimento. Na etapa de acesso vira credencial do
-    // aparelho guardada no Android Keystore.
-    var tokenDeDesenvolvimento: String?
-        get() = prefs.getString("token_dev", null)
-        set(valor) = prefs.edit().putString("token_dev", valor).apply()
-
-    val idDoAparelho: String
+    /** Identificador que o servidor deu a este aparelho ao entrar no grupo. */
+    var idDoAparelho: String?
         get() = prefs.getString("id_do_aparelho", null)
-            ?: UUID.randomUUID().toString().also { prefs.edit().putString("id_do_aparelho", it).apply() }
+        set(valor) = prefs.edit().putString("id_do_aparelho", valor).apply()
+
+    val membro: Boolean
+        get() = urlDoServidor != null && idDoAparelho != null
+
+    /** Saiu ou foi removido do grupo: nada do que identificava o aparelho fica para trás. */
+    fun esquecerGrupo() {
+        prefs.edit().remove("url_do_servidor").remove("id_do_aparelho").remove("situacao").putBoolean("ativo", false).apply()
+    }
 
     fun contar(contador: Contador, quanto: Int = 1) {
         val chave = "contador_${contador.chave}"

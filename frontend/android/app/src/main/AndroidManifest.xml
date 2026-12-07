@@ -23,6 +23,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Convite: farol://entrar?servidor=...#chave. O conteúdo é tratado como dado não confiável. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="farol" android:host="entrar" />
+            </intent-filter>
+
         </activity>
 
         <!-- Existe só durante um percurso; é o único componente que liga GPS de alta precisão. -->

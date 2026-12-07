@@ -1,0 +1,170 @@
+defmodule Farol.AcessoTest do
+  use Farol.DataCase, async: false
+
+  import Farol.AcessoFixtures
+
+  alias Farol.Acesso
+  alias Farol.Acesso.{Aparelho, Grupo, Limite, Nome}
+
+  setup do
+    Limite.zerar()
+    :ok
+  end
+
+  defp aparelho_novo(nome \\ "Tablet") do
+    {_privada, publica} = nova_chave_de_aparelho()
+    %{"nome" => nome, "chave_publica" => publica}
+  end
+
+  describe "criar_grupo/4" do
+    test "cria o grupo, o primeiro aparelho e devolve a chave uma vez" do
+      assert {:ok, %{grupo: grupo, aparelho: aparelho, chave: chave}} =
+               Acesso.criar_grupo(segredo(), "Família 🏠", aparelho_novo("Moto do Brian"), ip())
+
+      assert grupo.nome == "Família 🏠"
+      assert aparelho.nome == "Moto do Brian"
+      assert String.length(chave) == 43
+      # No banco fica só o hash.
+      assert Repo.get!(Grupo, grupo.id).chave_hash == :crypto.hash(:sha256, chave)
+      assert [%{tipo: "grupo_criado"}] = Acesso.eventos(aparelho)
+    end
+
+    test "recusa sem o segredo de instalação" do
+      assert {:error, :recusado} =
+               Acesso.criar_grupo(
+                 "segredo-errado-com-pelo-menos-32-caracteres",
+                 "X",
+                 aparelho_novo(),
+                 ip()
+               )
+
+      assert {:error, :recusado} = Acesso.criar_grupo(nil, "X", aparelho_novo(), ip())
+      assert Repo.aggregate(Grupo, :count) == 0
+    end
+
+    test "limita tentativas por ip" do
+      origem = ip()
+      for _ <- 1..10, do: Acesso.criar_grupo("errado", "X", aparelho_novo(), origem)
+
+      assert {:error, :muitas_tentativas} =
+               Acesso.criar_grupo(segredo(), "X", aparelho_novo(), origem)
+    end
+
+    test "recusa chave pública que não é P-256" do
+      invalido = %{"nome" => "X", "chave_publica" => Base.encode64(:crypto.strong_rand_bytes(91))}
+
+      assert {:error, :invalido} = Acesso.criar_grupo(segredo(), "X", invalido, ip())
+    end
+  end
+
+  describe "entrar/3" do
+    test "entra com a chave e todos ficam sabendo" do
+      %{aparelho: primeiro, chave: chave} = grupo_fixture()
+
+      assert {:ok, %{aparelho: novo}} = Acesso.entrar(chave, aparelho_novo("Tablet"), ip())
+
+      assert novo.grupo_id == primeiro.grupo_id
+
+      assert [%{tipo: "aparelho_entrou", nome_do_aparelho: "Tablet"} | _] =
+               Acesso.eventos(primeiro)
+    end
+
+    test "chave errada, grupo trancado e chave antiga respondem igual" do
+      %{aparelho: primeiro, chave: chave} = grupo_fixture()
+
+      assert {:error, :recusado} = Acesso.entrar("chave-que-nao-existe", aparelho_novo(), ip())
+      assert {:error, :recusado} = Acesso.entrar(nil, aparelho_novo(), ip())
+
+      :ok = Acesso.trancar(primeiro)
+      assert {:error, :recusado} = Acesso.entrar(chave, aparelho_novo(), ip())
+
+      :ok = Acesso.destrancar(primeiro)
+      assert {:ok, _} = Acesso.entrar(chave, aparelho_novo(), ip())
+
+      {:ok, nova} = Acesso.trocar_chave(primeiro)
+      assert {:error, :recusado} = Acesso.entrar(chave, aparelho_novo(), ip())
+      assert {:ok, _} = Acesso.entrar(nova, aparelho_novo(), ip())
+    end
+
+    test "grupo tranca sozinho depois do prazo" do
+      %{grupo: grupo, chave: chave} = grupo_fixture()
+      ontem = DateTime.add(DateTime.utc_now(), -1, :second)
+      Repo.update_all(from(g in Grupo, where: g.id == ^grupo.id), set: [tranca_sozinho_em: ontem])
+
+      assert {:error, :recusado} = Acesso.entrar(chave, aparelho_novo(), ip())
+    end
+
+    test "respeita o limite de aparelhos por grupo" do
+      %{chave: chave} = grupo_fixture()
+
+      for _ <- 2..Acesso.maximo_de_aparelhos(),
+          do: {:ok, _} = Acesso.entrar(chave, aparelho_novo(), ip())
+
+      assert {:error, :recusado} = Acesso.entrar(chave, aparelho_novo(), ip())
+    end
+
+    test "a mesma chave pública não entra duas vezes" do
+      %{chave: chave} = grupo_fixture()
+      repetido = aparelho_novo()
+
+      assert {:ok, _} = Acesso.entrar(chave, repetido, ip())
+      assert {:error, :recusado} = Acesso.entrar(chave, repetido, ip())
+    end
+
+    test "limita força bruta por ip" do
+      %{chave: chave} = grupo_fixture()
+      origem = ip()
+      for _ <- 1..10, do: Acesso.entrar("errada", aparelho_novo(), origem)
+
+      assert {:error, :muitas_tentativas} = Acesso.entrar(chave, aparelho_novo(), origem)
+    end
+  end
+
+  describe "remover_aparelho/2" do
+    test "remove do próprio grupo e apaga o aparelho" do
+      %{aparelho: primeiro, chave: chave} = grupo_fixture()
+      %{aparelho: segundo} = entrar_fixture(chave)
+
+      assert :ok = Acesso.remover_aparelho(primeiro, segundo.id)
+      refute Repo.get(Aparelho, segundo.id)
+
+      assert [%{tipo: "aparelho_removido", nome_do_aparelho: "Segundo"} | _] =
+               Acesso.eventos(primeiro)
+    end
+
+    test "aparelho de outro grupo responde como inexistente" do
+      %{aparelho: de_a} = grupo_fixture("A")
+      %{aparelho: de_b} = grupo_fixture("B")
+
+      assert {:error, :nao_encontrado} = Acesso.remover_aparelho(de_a, de_b.id)
+      assert {:error, :nao_encontrado} = Acesso.remover_aparelho(de_a, Ecto.UUID.generate())
+      assert Repo.get(Aparelho, de_b.id)
+    end
+  end
+
+  test "um grupo não vê aparelhos nem eventos do outro" do
+    %{aparelho: de_a} = grupo_fixture("A")
+    %{aparelho: de_b, chave: chave_b} = grupo_fixture("B")
+    entrar_fixture(chave_b, "Visita")
+
+    assert [%{id: id}] = Acesso.grupo_de(de_a).aparelhos
+    assert id == de_a.id
+    assert Enum.map(Acesso.eventos(de_a), & &1.tipo) == ["grupo_criado"]
+    assert length(Acesso.grupo_de(de_b).aparelhos) == 2
+  end
+
+  describe "Nome.limpar/1" do
+    test "aceita emoji e conta grafemas" do
+      assert {:ok, "Brian 👨‍👩‍👧 / tablet"} = Nome.limpar("  Brian 👨‍👩‍👧 /  tablet ")
+      assert {:ok, _} = Nome.limpar(String.duplicate("👨‍👩‍👧", 40))
+      assert :error = Nome.limpar(String.duplicate("a", 41))
+    end
+
+    test "remove controle e direção de texto, recusa vazio" do
+      assert {:ok, "abc"} = Nome.limpar("a\u202Eb\u0000c\n")
+      assert :error = Nome.limpar("\u200B\u202E")
+      assert :error = Nome.limpar(<<255, 254>>)
+      assert :error = Nome.limpar(nil)
+    end
+  end
+end

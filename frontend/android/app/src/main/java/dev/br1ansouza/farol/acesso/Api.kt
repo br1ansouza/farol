@@ -1,0 +1,82 @@
+package dev.br1ansouza.farol.acesso
+
+import android.content.Context
+import android.content.pm.ApplicationInfo
+import dev.br1ansouza.farol.localizacao.Armazem
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+
+data class Resposta(val status: Int, val corpo: String)
+
+/**
+ * Toda conversa com o servidor passa por aqui, em código nativo: a interface
+ * nunca segura a credencial e o serviço de localização usa o mesmo caminho.
+ */
+object Api {
+    private const val LIMITE_DA_RESPOSTA = 1_000_000
+
+    /** Fora do build de depuração, só https. */
+    fun enderecoAceito(context: Context, url: String): Boolean {
+        val depuravel = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        return url.startsWith("https://") || (depuravel && url.startsWith("http://"))
+    }
+
+    /** Requisição assinada pelo aparelho. Exige que ele já tenha entrado em um grupo. */
+    fun assinada(context: Context, metodo: String, caminho: String, corpo: String? = null): Resposta {
+        val armazem = Armazem(context)
+        val servidor = armazem.urlDoServidor ?: throw IllegalStateException("Aparelho fora de grupo.")
+        val aparelho = armazem.idDoAparelho ?: throw IllegalStateException("Aparelho fora de grupo.")
+
+        val quando = (System.currentTimeMillis() / 1000).toString()
+        val texto = listOf(metodo, caminho, quando, sha256(corpo.orEmpty())).joinToString("\n")
+
+        return enviar(
+            servidor,
+            metodo,
+            caminho,
+            corpo,
+            mapOf(
+                "x-farol-aparelho" to aparelho,
+                "x-farol-quando" to quando,
+                "x-farol-assinatura" to Credencial.assinar(texto),
+            ),
+        )
+    }
+
+    /** Só para criar grupo e entrar: quem ainda não tem credencial apresenta segredo ou chave no corpo. */
+    fun aberta(servidor: String, caminho: String, corpo: String): Resposta =
+        enviar(servidor, "POST", caminho, corpo, emptyMap())
+
+    private fun enviar(
+        servidor: String,
+        metodo: String,
+        caminho: String,
+        corpo: String?,
+        cabecalhos: Map<String, String>,
+    ): Resposta {
+        val conexao = URL(servidor + caminho).openConnection() as HttpURLConnection
+        try {
+            conexao.requestMethod = metodo
+            conexao.connectTimeout = 15_000
+            conexao.readTimeout = 15_000
+            conexao.instanceFollowRedirects = false
+            conexao.setRequestProperty("accept", "application/json")
+            cabecalhos.forEach { (nome, valor) -> conexao.setRequestProperty(nome, valor) }
+            if (corpo != null) {
+                conexao.doOutput = true
+                conexao.setRequestProperty("content-type", "application/json")
+                conexao.outputStream.use { it.write(corpo.toByteArray()) }
+            }
+            val status = conexao.responseCode
+            val fluxo = if (status in 200..299) conexao.inputStream else conexao.errorStream
+            val texto = fluxo?.use { String(it.readNBytes(LIMITE_DA_RESPOSTA)) }.orEmpty()
+            return Resposta(status, texto)
+        } finally {
+            conexao.disconnect()
+        }
+    }
+
+    private fun sha256(texto: String): String =
+        MessageDigest.getInstance("SHA-256").digest(texto.toByteArray()).joinToString("") { "%02x".format(it) }
+}

@@ -1,6 +1,7 @@
-import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { Botao } from '@/components/Botao';
+import { Secao } from '@/components/Tela';
 import {
   type Coleta,
   type Diagnostico as Dados,
@@ -183,11 +184,6 @@ export function Diagnostico({ aoVoltar }: { aoVoltar: () => void }) {
             />
           </Secao>
 
-          <Servidor
-            configurado={dados.configurado}
-            aoSalvar={(opcoes) => executar(() => localizacao.configurar(opcoes))}
-          />
-
           <Secao titulo="Contadores">
             {Object.entries(dados.contadores).map(([chave, valor]) => (
               <Linha key={chave} rotulo={nomeDoContador[chave] ?? chave} valor={String(valor)} />
@@ -235,15 +231,6 @@ export function Diagnostico({ aoVoltar }: { aoVoltar: () => void }) {
   );
 }
 
-function Secao({ titulo, children }: { titulo: string; children: ReactNode }) {
-  return (
-    <section>
-      <h2 className="pb-1 text-caption text-ink-faint uppercase tracking-wide">{titulo}</h2>
-      <div className="divide-y divide-hairline border-hairline border-t">{children}</div>
-    </section>
-  );
-}
-
 function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {
   return (
     <div className="flex min-h-12 items-center justify-between gap-4 py-2">
@@ -271,58 +258,5 @@ function LinhaDePermissao({
         <Botao onClick={aoPedir}>Permitir</Botao>
       )}
     </div>
-  );
-}
-
-function Servidor({
-  configurado,
-  aoSalvar,
-}: {
-  configurado: boolean;
-  aoSalvar: (opcoes: { urlDoServidor: string; token: string }) => void;
-}) {
-  const [urlDoServidor, setUrlDoServidor] = useState('');
-  const [token, setToken] = useState('');
-
-  const enviar = (evento: FormEvent) => {
-    evento.preventDefault();
-    aoSalvar({ urlDoServidor: urlDoServidor.trim(), token: token.trim() });
-    setToken('');
-  };
-
-  const campo =
-    'min-h-12 w-full rounded-lg border border-hairline bg-surface px-3 text-body text-ink placeholder:text-ink-faint';
-
-  return (
-    <Secao titulo="Servidor">
-      <Linha rotulo="Configuração" valor={configurado ? 'Salva no aparelho' : 'Não configurado'} />
-      <form onSubmit={enviar} className="flex flex-col gap-2 pt-3">
-        <label className="flex flex-col gap-1 text-caption text-ink-soft">
-          Endereço
-          <input
-            className={campo}
-            type="url"
-            inputMode="url"
-            autoComplete="off"
-            placeholder="https://"
-            value={urlDoServidor}
-            onChange={(e) => setUrlDoServidor(e.target.value)}
-            required
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-caption text-ink-soft">
-          Token de desenvolvimento
-          <input
-            className={campo}
-            type="password"
-            autoComplete="off"
-            value={token}
-            onChange={(e) => setToken(e.target.value)}
-            required
-          />
-        </label>
-        <Botao type="submit">Salvar</Botao>
-      </form>
-    </Secao>
   );
 }

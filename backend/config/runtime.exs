@@ -22,9 +22,9 @@ end
 
 config :farol, FarolWeb.Endpoint, http: [port: String.to_integer(System.get_env("PORT", "4000"))]
 
-# Token provisório da rota de ingestão; só existe em desenvolvimento.
-if config_env() == :dev do
-  config :farol, token_ingestao_dev: System.get_env("INGESTAO_TOKEN_DEV")
+# Sem o segredo de instalação ninguém cria grupo neste servidor.
+if config_env() != :test do
+  config :farol, segredo_de_instalacao: System.get_env("SEGREDO_DE_INSTALACAO")
 end
 
 if config_env() == :prod do

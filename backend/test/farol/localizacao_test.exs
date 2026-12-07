@@ -7,8 +7,12 @@ defmodule Farol.LocalizacaoTest do
   alias Farol.Localizacao.Posicao
 
   @agora ~U[2026-12-07 15:00:00.000000Z]
-  @aparelho "0b8f6c1e-3a55-4f0e-9d0a-5d2f6f1f7a10"
-  @outro_aparelho "7a1d3f52-9c4b-4e6a-8f7d-2b6c9e0a4d33"
+
+  setup do
+    %{aparelho: aparelho, chave: chave} = Farol.AcessoFixtures.grupo_fixture()
+    %{aparelho: outro} = Farol.AcessoFixtures.entrar_fixture(chave)
+    %{aparelho: aparelho.id, outro_aparelho: outro.id}
+  end
 
   # Coordenadas inventadas, no meio do Atlântico.
   defp posicao(extra \\ %{}) do
@@ -30,26 +34,29 @@ defmodule Farol.LocalizacaoTest do
 
   defp gravadas(aparelho), do: Repo.all(from p in Posicao, where: p.aparelho_id == ^aparelho)
 
-  test "grava o lote e associa ao aparelho informado" do
+  test "grava o lote e associa ao aparelho informado", %{
+    aparelho: aparelho,
+    outro_aparelho: outro_aparelho
+  } do
     assert {:ok, %{aceitas: 2, rejeitadas: 0}} =
-             Localizacao.registrar_lote(@aparelho, [posicao(), posicao()], @agora)
+             Localizacao.registrar_lote(aparelho, [posicao(), posicao()], @agora)
 
-    assert [%Posicao{lat: -30.5, lon: -20.25, estado: "em_veiculo"} | _] = gravadas(@aparelho)
-    assert gravadas(@outro_aparelho) == []
+    assert [%Posicao{lat: -30.5, lon: -20.25, estado: "em_veiculo"} | _] = gravadas(aparelho)
+    assert gravadas(outro_aparelho) == []
   end
 
-  test "reenviar a mesma posição não duplica" do
+  test "reenviar a mesma posição não duplica", %{aparelho: aparelho} do
     repetida = posicao()
 
-    assert {:ok, %{aceitas: 1}} = Localizacao.registrar_lote(@aparelho, [repetida], @agora)
+    assert {:ok, %{aceitas: 1}} = Localizacao.registrar_lote(aparelho, [repetida], @agora)
 
     assert {:ok, %{aceitas: 2}} =
-             Localizacao.registrar_lote(@aparelho, [repetida, repetida, posicao()], @agora)
+             Localizacao.registrar_lote(aparelho, [repetida, repetida, posicao()], @agora)
 
-    assert length(gravadas(@aparelho)) == 2
+    assert length(gravadas(aparelho)) == 2
   end
 
-  test "descarta o absurdo sem perder o resto do lote" do
+  test "descarta o absurdo sem perder o resto do lote", %{aparelho: aparelho} do
     lote = [
       posicao(),
       posicao(%{"lat" => 91}),
@@ -65,21 +72,21 @@ defmodule Farol.LocalizacaoTest do
     ]
 
     assert {:ok, %{aceitas: 1, rejeitadas: 10}} =
-             Localizacao.registrar_lote(@aparelho, lote, @agora)
+             Localizacao.registrar_lote(aparelho, lote, @agora)
 
-    assert length(gravadas(@aparelho)) == 1
+    assert length(gravadas(aparelho)) == 1
   end
 
-  test "o ponto geográfico é derivado de lat e lon" do
-    {:ok, _} = Localizacao.registrar_lote(@aparelho, [posicao()], @agora)
+  test "o ponto geográfico é derivado de lat e lon", %{aparelho: aparelho} do
+    {:ok, _} = Localizacao.registrar_lote(aparelho, [posicao()], @agora)
 
     assert %{rows: [[-20.25, -30.5]]} =
              Repo.query!("SELECT ST_X(ponto::geometry), ST_Y(ponto::geometry) FROM posicoes")
   end
 
-  test "recusa lote acima do limite" do
+  test "recusa lote acima do limite", %{aparelho: aparelho} do
     lote = List.duplicate(posicao(), Localizacao.tamanho_maximo_lote() + 1)
 
-    assert {:error, :lote_grande_demais} = Localizacao.registrar_lote(@aparelho, lote, @agora)
+    assert {:error, :lote_grande_demais} = Localizacao.registrar_lote(aparelho, lote, @agora)
   end
 end
