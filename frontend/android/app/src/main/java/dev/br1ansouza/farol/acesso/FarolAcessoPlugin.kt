@@ -15,6 +15,7 @@ import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import dev.br1ansouza.farol.localizacao.Armazem
+import dev.br1ansouza.farol.recados.Recados
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
@@ -30,6 +31,7 @@ class FarolAcessoPlugin : Plugin() {
 
     override fun load() {
         linkPendente = conviteDe(activity.intent)
+        if (Armazem(context).membro) Recados.agendar(context)
     }
 
     override fun handleOnNewIntent(intent: Intent) {
@@ -230,6 +232,7 @@ class FarolAcessoPlugin : Plugin() {
                 urlDoServidor = servidor
                 idDoAparelho = json.getString("aparelho_id")
             }
+            Recados.agendar(context)
             call.resolve(
                 JSObject().apply {
                     // Só na criação: a chave do grupo aparece uma vez e não fica guardada.
