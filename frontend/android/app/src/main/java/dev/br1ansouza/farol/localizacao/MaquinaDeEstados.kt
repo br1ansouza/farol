@@ -110,7 +110,8 @@ class MaquinaDeEstados(private val p: Parametros = Parametros()) {
     private fun comAtividade(atual: Situacao, evento: Evento.MudouAtividade): Situacao =
         when (evento.atividade) {
             Atividade.EM_VEICULO -> mudar(atual, Estado.EM_VEICULO)
-            Atividade.A_PE -> mudar(atual, Estado.ANDANDO)
+            // Andar dentro de casa não liga coleta nenhuma: parado só sai pela cerca ou por veículo.
+            Atividade.A_PE -> if (atual.estado == Estado.PARADO) atual else mudar(atual, Estado.ANDANDO)
             // "Parado" do sensor sozinho não encerra nada: semáforo e fila também são parado.
             // Quem encerra é ficar no mesmo lugar pelo tempo configurado.
             Atividade.PARADO -> atual

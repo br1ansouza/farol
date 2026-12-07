@@ -83,6 +83,14 @@ class MaquinaDeEstadosTest {
     }
 
     @Test
+    fun `andar dentro da cerca nao liga coleta`() {
+        val (situacao, efeitos) = rodar(paradoComCerca, Evento.MudouAtividade(Atividade.A_PE, 60_000))
+
+        assertEquals(Estado.PARADO, situacao.estado)
+        assertTrue(efeitos.isEmpty())
+    }
+
+    @Test
     fun `batimento fora da cerca vale como saida`() {
         val (situacao, _) = rodar(paradoComCerca, posicao(amostra(30.0, metrosAoNorte = 400.0)))
 
