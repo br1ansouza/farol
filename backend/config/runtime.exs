@@ -22,6 +22,9 @@ end
 
 config :farol, FarolWeb.Endpoint, http: [port: String.to_integer(System.get_env("PORT", "4000"))]
 
+# Dias de histórico guardados (posições, percursos, atividade). Mínimo de 7.
+config :farol, dias_de_historico: String.to_integer(System.get_env("HISTORICO_DIAS", "10"))
+
 # Sem o segredo de instalação ninguém cria grupo neste servidor.
 if config_env() != :test do
   config :farol, segredo_de_instalacao: System.get_env("SEGREDO_DE_INSTALACAO")

@@ -23,6 +23,8 @@ config :farol, FarolWeb.Endpoint,
 
 config :farol, segredo_de_instalacao: "segredo-de-teste-com-pelo-menos-32-caracteres"
 
+config :farol, limpeza_automatica: false
+
 # Print only warnings and errors during test
 config :logger, level: :warning
 

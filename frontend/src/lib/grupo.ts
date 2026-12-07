@@ -99,5 +99,12 @@ export const buscarPercursos = async () =>
   (await api<{ percursos: Percurso[] }>('GET', '/api/percursos')).percursos;
 export const buscarTracado = async (id: string) =>
   (await api<{ pontos: [number, number][] }>('GET', `/api/percursos/${id}/tracado`)).pontos;
+export type PercursoDoDia = Omit<Percurso, 'aparelho' | 'aparelho_id'>;
+
+export const buscarHistorico = (aparelhoId: string, de: Date, ate: Date) =>
+  api<{ pontos: [number, number][]; percursos: PercursoDoDia[]; dias: number }>(
+    'GET',
+    `/api/aparelhos/${aparelhoId}/historico?de=${encodeURIComponent(de.toISOString())}&ate=${encodeURIComponent(ate.toISOString())}`,
+  );
 export const buscarEventos = async () =>
   (await api<{ eventos: Evento[] }>('GET', '/api/eventos')).eventos;

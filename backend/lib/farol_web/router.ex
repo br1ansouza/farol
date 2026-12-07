@@ -35,6 +35,7 @@ defmodule FarolWeb.Router do
     post "/lugares", LugarController, :create
     put "/lugares/:id", LugarController, :update
     delete "/lugares/:id", LugarController, :delete
+    get "/aparelhos/:id/historico", HistoricoController, :show
     get "/percursos", PercursoController, :index
     get "/percursos/:id/tracado", PercursoController, :tracado
     post "/socket", SocketController, :create

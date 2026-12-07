@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Avatar } from '@/components/Avatar';
 import { Aviso } from '@/components/Tela';
+import { FolhaDeHistorico } from '@/features/historico/FolhaDeHistorico';
 import { FolhaDeLugares } from '@/features/lugares/FolhaDeLugares';
 import { FolhaDePercursos } from '@/features/percursos/FolhaDePercursos';
 import { acesso, ForaDoGrupo, mensagemDe } from '@/lib/acesso';
@@ -47,6 +48,7 @@ export function Mapa({ servidor, aoSairDoGrupo, aoAbrirGrupo }: Props) {
   const [percursos, setPercursos] = useState<Percurso[]>([]);
   const [aba, setAba] = useState<Aba>('aparelhos');
   const [criandoLugar, setCriandoLugar] = useState(false);
+  const [historicoDe, setHistoricoDe] = useState<string | null>(null);
   const area = useRef<HTMLDivElement>(null);
 
   const atualizar = useCallback(async () => {
@@ -178,6 +180,8 @@ export function Mapa({ servidor, aoSairDoGrupo, aoAbrirGrupo }: Props) {
     });
   }, [lugares]);
 
+  const emHistorico = grupo?.aparelhos.find((aparelho) => aparelho.id === historicoDe);
+
   const escolher = (aparelho: Aparelho) => {
     setSelecionado(aparelho.id);
     if (aparelho.estado) void mapa.focar({ lat: aparelho.estado.lat, lon: aparelho.estado.lon });
@@ -221,6 +225,7 @@ export function Mapa({ servidor, aoSairDoGrupo, aoAbrirGrupo }: Props) {
               onClick={() => {
                 setAba(qual);
                 setCriandoLugar(false);
+                setHistoricoDe(null);
               }}
               className="min-h-12 px-3 text-body text-ink-faint active:opacity-70 aria-pressed:text-ink"
             >
@@ -247,17 +252,21 @@ export function Mapa({ servidor, aoSairDoGrupo, aoAbrirGrupo }: Props) {
             />
           )}
 
+          {aba === 'aparelhos' && emHistorico && (
+            <FolhaDeHistorico aparelho={emHistorico} aoVoltar={() => setHistoricoDe(null)} />
+          )}
+
           <ul
-            hidden={aba !== 'aparelhos'}
+            hidden={aba !== 'aparelhos' || emHistorico !== undefined}
             className="divide-y divide-hairline border-hairline border-t"
           >
             {grupo?.aparelhos.map((aparelho) => (
-              <li key={aparelho.id}>
+              <li key={aparelho.id} className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => escolher(aparelho)}
                   aria-pressed={aparelho.id === selecionado}
-                  className="flex min-h-16 w-full items-center gap-3 py-2 text-left active:opacity-70"
+                  className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2 text-left active:opacity-70"
                 >
                   <span
                     className={`rounded-full ${aparelho.id === selecionado ? 'outline outline-2 outline-ink outline-offset-2' : ''}`}
@@ -283,6 +292,15 @@ export function Mapa({ servidor, aoSairDoGrupo, aoAbrirGrupo }: Props) {
                     </span>
                   )}
                 </button>
+                {aparelho.id === selecionado && aparelho.estado && (
+                  <button
+                    type="button"
+                    onClick={() => setHistoricoDe(aparelho.id)}
+                    className="min-h-12 shrink-0 rounded-lg border border-hairline px-3 text-body text-ink active:opacity-70"
+                  >
+                    Histórico
+                  </button>
+                )}
               </li>
             ))}
           </ul>
