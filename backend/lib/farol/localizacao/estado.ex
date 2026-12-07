@@ -8,6 +8,8 @@ defmodule Farol.Localizacao.Estado do
   import Ecto.Query
 
   alias Farol.Acesso.Aparelho
+  alias Farol.Lugares
+  alias Farol.Lugares.Lugar
   alias Farol.Repo
 
   @doc "Grava o estado se ele for mais novo que o que já existe e avisa o grupo."
@@ -22,6 +24,9 @@ defmodule Farol.Localizacao.Estado do
       ultima_bateria: posicao.bateria
     ]
 
+    grupo_id = Repo.one!(from a in Aparelho, where: a.id == ^aparelho_id, select: a.grupo_id)
+    lugar = Lugares.em(grupo_id, posicao.lat, posicao.lon)
+
     # Lote atrasado (fila de quando estava sem rede) não sobrescreve estado mais novo.
     consulta =
       from a in Aparelho,
@@ -29,12 +34,14 @@ defmodule Farol.Localizacao.Estado do
           a.id == ^aparelho_id and (is_nil(a.visto_em) or a.visto_em < ^posicao.registrada_em),
         select: a
 
-    case Repo.update_all(consulta, set: mudancas) do
+    case Repo.update_all(consulta, set: [{:lugar_id, lugar && lugar.id} | mudancas]) do
       {1, [aparelho]} ->
+        estado = de(%{aparelho | lugar: lugar})
+
         FarolWeb.Endpoint.broadcast(
-          "grupo:#{aparelho.grupo_id}",
+          "grupo:#{grupo_id}",
           "estado",
-          Map.put(de(aparelho), :id, aparelho.id)
+          Map.put(estado, :id, aparelho.id)
         )
 
       _ ->
@@ -53,7 +60,11 @@ defmodule Farol.Localizacao.Estado do
       velocidade_ms: aparelho.ultima_velocidade_ms,
       estado: aparelho.ultimo_estado,
       bateria: aparelho.ultima_bateria,
-      visto_em: aparelho.visto_em
+      visto_em: aparelho.visto_em,
+      lugar: nome_do_lugar(aparelho.lugar)
     }
   end
+
+  defp nome_do_lugar(%Lugar{nome: nome}), do: nome
+  defp nome_do_lugar(_), do: nil
 end

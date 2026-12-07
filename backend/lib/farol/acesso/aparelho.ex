@@ -19,6 +19,7 @@ defmodule Farol.Acesso.Aparelho do
     field :ultima_bateria, :integer
 
     belongs_to :grupo, Farol.Acesso.Grupo
+    belongs_to :lugar, Farol.Lugares.Lugar
 
     timestamps()
   end
