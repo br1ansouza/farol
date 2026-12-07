@@ -23,6 +23,7 @@ import {
   type Percurso,
   type Recado,
 } from '@/lib/grupo';
+import { localizacao } from '@/lib/localizacao';
 import { mapa } from '@/lib/mapa';
 import { useEstadoDoServidor } from '@/lib/servidor';
 import { acompanharGrupo } from '@/lib/tempoReal';
@@ -37,6 +38,7 @@ interface Props {
   aoAbrirGrupo: () => void;
   aoAbrirDiagnostico: () => void;
   aoAbrirPerfil: () => void;
+  aoPedirPermissoes: () => void;
 }
 
 type Aba = 'aparelhos' | 'percursos' | 'lugares';
@@ -59,6 +61,7 @@ export function Mapa({
   aoAbrirGrupo,
   aoAbrirDiagnostico,
   aoAbrirPerfil,
+  aoPedirPermissoes,
 }: Props) {
   // Abre com o último estado conhecido de cada aparelho; o servidor atualiza por trás.
   const [grupo, setGrupo] = useState<Grupo | null>(grupoEmCache);
@@ -74,6 +77,8 @@ export function Mapa({
   const [menu, setMenu] = useState(false);
   const [recadoPara, setRecadoPara] = useState<string | null>(null);
   const [recados, setRecados] = useState<Recado[]>([]);
+  // Nulo enquanto não se sabe: o aviso só aparece com a certeza de que está desligado.
+  const [compartilhando, setCompartilhando] = useState<boolean | null>(null);
 
   const estadoDoServidor = useEstadoDoServidor();
   const folha = useRef<HTMLElement>(null);
@@ -118,6 +123,7 @@ export function Mapa({
       if (document.visibilityState !== 'visible') return;
       void atualizar();
       void conferirRecados();
+      void localizacao.diagnostico().then(({ ativo }) => setCompartilhando(ativo));
     };
     aoVoltar();
     document.addEventListener('visibilitychange', aoVoltar);
@@ -261,6 +267,20 @@ export function Mapa({
         <div className="pointer-events-auto empty:hidden">
           <EstadoDoServidor aoTentar={() => void atualizar()} />
         </div>
+        {compartilhando === false && (
+          <div className="pointer-events-auto flex items-center gap-3 rounded-2xl border border-hairline bg-bg px-4 py-3 shadow-lg">
+            <p className="min-w-0 flex-1 text-body text-ink">
+              Este aparelho não está compartilhando a localização.
+            </p>
+            <button
+              type="button"
+              onClick={aoPedirPermissoes}
+              className="min-h-12 shrink-0 rounded-lg bg-ink px-4 font-medium text-bg text-body active:opacity-70"
+            >
+              Ativar
+            </button>
+          </div>
+        )}
         <div className="pointer-events-auto empty:hidden">
           <RecadosRecebidos
             recados={recados}

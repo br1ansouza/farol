@@ -7,10 +7,11 @@ import { Entrada } from '@/features/entrada/Entrada';
 import { Inicio } from '@/features/inicio/Inicio';
 import { Mapa } from '@/features/mapa/Mapa';
 import { TelaDePerfil } from '@/features/perfil/TelaDePerfil';
+import { Permissoes } from '@/features/permissoes/Permissoes';
 import { acesso, type EstadoDoAcesso, noAparelho } from '@/lib/acesso';
 import { limparCache } from '@/lib/grupo';
 
-type Tela = 'mapa' | 'grupo' | 'diagnostico' | 'perfil';
+type Tela = 'mapa' | 'grupo' | 'diagnostico' | 'perfil' | 'permissoes';
 
 // Voltar ao app depois deste tempo fora pede o desbloqueio de novo.
 const TEMPO_PARA_BLOQUEAR_MS = 60_000;
@@ -76,6 +77,8 @@ export function App() {
           // Quem acabou de digitar a chave ou o segredo já provou quem é.
           setLiberado(true);
           setChaveNova(chave);
+          // Quem acabou de entrar ainda não compartilha nada: o próximo passo são as permissões.
+          setTela('permissoes');
           void carregar();
         }}
       />
@@ -96,6 +99,8 @@ export function App() {
 
   if (tela === 'diagnostico') return <Diagnostico aoVoltar={() => setTela('mapa')} />;
 
+  if (tela === 'permissoes') return <Permissoes aoConcluir={() => setTela('mapa')} />;
+
   if (tela === 'perfil') {
     return <TelaDePerfil aoVoltar={() => setTela('mapa')} aoSairDoGrupo={aoSairDoGrupo} />;
   }
@@ -108,6 +113,7 @@ export function App() {
         aoAbrirGrupo={() => setTela('grupo')}
         aoAbrirDiagnostico={() => setTela('diagnostico')}
         aoAbrirPerfil={() => setTela('perfil')}
+        aoPedirPermissoes={() => setTela('permissoes')}
       />
     );
   }

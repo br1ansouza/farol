@@ -57,7 +57,9 @@ export function CompositorDeRecado({ para, aoFechar }: Props) {
         <Avatar aparelhoId={para.id} nome={para.nome} fotoHash={para.foto_hash} tamanho={40} />
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium text-body text-ink">Recado para {para.nome}</p>
-          <p className="text-caption text-ink-faint">Aparece como notificação no aparelho dela.</p>
+          <p className="text-caption text-ink-faint">
+            Aparece como notificação no aparelho de quem recebe.
+          </p>
         </div>
       </div>
 
