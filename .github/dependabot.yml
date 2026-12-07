@@ -1,0 +1,82 @@
+version: 2
+updates:
+  - package-ecosystem: mix
+    directory: "/backend"
+    target-branch: dev
+    schedule:
+      # Segunda e quinta, horário de Brasília.
+      interval: cron
+      cronjob: "0 8 * * 1,4"
+      timezone: America/Sao_Paulo
+    rebase-strategy: auto
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        applies-to: version-updates
+        update-types:
+          - minor
+          - patch
+      major:
+        applies-to: version-updates
+        update-types:
+          - major
+  - package-ecosystem: bun
+    directory: "/frontend"
+    target-branch: dev
+    schedule:
+      # Segunda e quinta, horário de Brasília.
+      interval: cron
+      cronjob: "0 9 * * 1,4"
+      timezone: America/Sao_Paulo
+    rebase-strategy: auto
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        applies-to: version-updates
+        update-types:
+          - minor
+          - patch
+      major:
+        applies-to: version-updates
+        update-types:
+          - major
+  - package-ecosystem: gradle
+    directory: "/frontend/android"
+    target-branch: dev
+    schedule:
+      # Segunda e quinta, horário de Brasília.
+      interval: cron
+      cronjob: "0 10 * * 1,4"
+      timezone: America/Sao_Paulo
+    rebase-strategy: auto
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        applies-to: version-updates
+        update-types:
+          - minor
+          - patch
+      major:
+        applies-to: version-updates
+        update-types:
+          - major
+  - package-ecosystem: github-actions
+    directory: "/"
+    target-branch: dev
+    schedule:
+      # Segunda e quinta, horário de Brasília.
+      interval: cron
+      cronjob: "0 11 * * 1,4"
+      timezone: America/Sao_Paulo
+    rebase-strategy: auto
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        applies-to: version-updates
+        update-types:
+          - minor
+          - patch
+      major:
+        applies-to: version-updates
+        update-types:
+          - major

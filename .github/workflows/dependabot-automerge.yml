@@ -1,0 +1,31 @@
+name: Dependabot auto-merge
+
+# pull_request, não pull_request_target: o GitHub bloqueia pull_request_target em
+# repositório público por padrão. Em PR do Dependabot o token ganha escrita pelas
+# permissões declaradas abaixo.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  enable-auto-merge:
+    name: Auto-merge seguro
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'br1ansouza/farol'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Ler metadados do Dependabot
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+      - name: Habilitar auto-merge para minor e patch
+        if: >-
+          steps.metadata.outputs.update-type == 'version-update:semver-minor' ||
+          steps.metadata.outputs.update-type == 'version-update:semver-patch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr merge --auto --merge "$PR_URL"

@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Farol</string>
+    <string name="title_activity_main">Farol</string>
+    <string name="package_name">dev.br1ansouza.farol</string>
+    <string name="custom_url_scheme">dev.br1ansouza.farol</string>
+    <string name="canal_recados">Recados do grupo</string>
+    <string name="canal_percurso">Percurso em andamento</string>
+    <string name="notificacao_percurso">Compartilhando o percurso</string>
+</resources>

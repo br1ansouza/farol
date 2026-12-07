@@ -1,0 +1,114 @@
+defmodule Farol.Mensagens do
+  @moduledoc """
+  Recado curto de um aparelho para outro do mesmo grupo: "oi", "te amo", um
+  emoji. Não é conversa: a mensagem fica guardada só até o destinatário buscar.
+  """
+
+  import Ecto.Query
+
+  alias Farol.Acesso.{Aparelho, Limite}
+  alias Farol.Mensagens.Mensagem
+  alias Farol.Repo
+
+  @maximo_de_grafemas 60
+  @maximo_de_bytes 240
+  @envios_por_minuto 12
+  # Destinatário que nunca busca não acumula recado para sempre.
+  @validade_s 24 * 60 * 60
+
+  @doc "Envia um recado para um aparelho do mesmo grupo. Destino de outro grupo responde como inexistente."
+  def enviar(%Aparelho{} = de, para_id, texto) do
+    with {:ok, para_id} <- Ecto.UUID.cast(para_id),
+         true <- para_id != de.id,
+         %Aparelho{} = para <- Repo.get_by(Aparelho, id: para_id, grupo_id: de.grupo_id),
+         {:ok, texto} <- limpar(texto),
+         true <-
+           Limite.permitir?({:mensagem, de.id}, @envios_por_minuto, 60) ||
+             {:error, :muitas_tentativas} do
+      mensagem =
+        Repo.insert!(%Mensagem{
+          grupo_id: de.grupo_id,
+          de_id: de.id,
+          para_id: para.id,
+          texto: texto
+        })
+
+      # Só um aviso de que há recado: o conteúdo o destinatário busca assinando a requisição.
+      FarolWeb.Endpoint.broadcast("caixa:#{para.id}", "mensagem", %{})
+      {:ok, mensagem}
+    else
+      {:error, :muitas_tentativas} = erro -> erro
+      :error -> {:error, :invalido}
+      {:error, :invalido} -> {:error, :invalido}
+      _ -> {:error, :nao_encontrado}
+    end
+  end
+
+  @doc """
+  Entrega ao aparelho os recados que ainda não buscou e marca como entregues:
+  cada recado aparece uma vez só, no app aberto ou na notificação.
+  """
+  def buscar_pendentes(%Aparelho{id: id}) do
+    limite = DateTime.add(DateTime.utc_now(), -@validade_s, :second)
+
+    {_, entregues} =
+      Repo.update_all(
+        from(m in Mensagem,
+          where: m.para_id == ^id and is_nil(m.entregue_em) and m.inserted_at > ^limite,
+          select: m
+        ),
+        set: [entregue_em: DateTime.utc_now()]
+      )
+
+    nomes =
+      Repo.all(
+        from a in Aparelho,
+          where: a.id in ^Enum.map(entregues, & &1.de_id),
+          select: {a.id, a.nome}
+      )
+      |> Map.new()
+
+    entregues
+    |> Enum.sort_by(& &1.inserted_at, DateTime)
+    |> Enum.map(
+      &%{
+        id: &1.id,
+        de_id: &1.de_id,
+        de: Map.get(nomes, &1.de_id),
+        texto: &1.texto,
+        em: &1.inserted_at
+      }
+    )
+  end
+
+  @doc "Apaga recados já entregues e os que venceram sem ser buscados."
+  def limpar_antigas(agora \\ DateTime.utc_now()) do
+    limite = DateTime.add(agora, -@validade_s, :second)
+
+    {quantas, _} =
+      Repo.delete_all(
+        from m in Mensagem, where: not is_nil(m.entregue_em) or m.inserted_at < ^limite
+      )
+
+    quantas
+  end
+
+  # Mesmo cuidado dos nomes (controle, direção de texto, marcas empilhadas), com teto próprio.
+  defp limpar(texto) when is_binary(texto) and byte_size(texto) <= 1_000 do
+    limpo =
+      if String.valid?(texto),
+        do:
+          texto
+          |> String.normalize(:nfc)
+          |> String.replace(~r/[\p{Cc}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u, "")
+          |> String.trim(),
+        else: ""
+
+    if limpo != "" and String.length(limpo) <= @maximo_de_grafemas and
+         byte_size(limpo) <= @maximo_de_bytes,
+       do: {:ok, limpo},
+       else: {:error, :invalido}
+  end
+
+  defp limpar(_), do: {:error, :invalido}
+end

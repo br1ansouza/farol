@@ -1,0 +1,87 @@
+apply plugin: 'com.android.application'
+
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+def junitVersion = rootProject.ext.junitVersion
+def playServicesLocationVersion = '21.4.0'
+def androidxWorkVersion = '2.12.0'
+def androidxBiometricVersion = '1.4.0'
+def androidxJunitVersion = rootProject.ext.androidxJunitVersion
+def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
+
+// Assinatura de release: variáveis de ambiente no CI ou keystore.properties
+// (fora do Git) em build local. Sem nenhum dos dois, o build de release falha.
+def keystoreProps = new Properties()
+def keystorePropsFile = rootProject.file('keystore.properties')
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+def signingValue = { String env, String prop -> System.getenv(env) ?: keystoreProps.getProperty(prop) }
+
+def releaseKeystorePath = signingValue('ANDROID_KEYSTORE_PATH', 'storeFile')
+def releaseStorePassword = signingValue('ANDROID_KEYSTORE_PASSWORD', 'storePassword')
+def releaseKeyPassword = signingValue('ANDROID_KEY_PASSWORD', 'keyPassword')
+def releaseKeyAlias = signingValue('ANDROID_KEY_ALIAS', 'keyAlias') ?: 'farol'
+def releaseSigningConfigured = releaseKeystorePath && releaseStorePassword && releaseKeyPassword
+def releaseRequested = gradle.startParameter.taskNames.any { it.toLowerCase().contains('release') }
+
+if (releaseRequested && !releaseSigningConfigured) {
+    throw new GradleException('Build de release sem assinatura: defina ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD e ANDROID_KEY_PASSWORD ou crie android/keystore.properties.')
+}
+
+// No CI a versão sai do número da execução, para cada APK publicado instalar por cima do anterior.
+def githubRunNumber = System.getenv('GITHUB_RUN_NUMBER')
+def farolVersionCode = githubRunNumber ? 1000 + githubRunNumber.toInteger() : 1
+def farolVersionName = githubRunNumber ? "0.1.${githubRunNumber}" : '0.1'
+
+android {
+    namespace = "dev.br1ansouza.farol"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "dev.br1ansouza.farol"
+        minSdkVersion rootProject.ext.minSdkVersion
+        versionCode farolVersionCode
+        versionName farolVersionName
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        release {
+            if (releaseSigningConfigured) {
+                storeFile file(releaseKeystorePath)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+                storeType 'pkcs12'
+            }
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    implementation "com.google.android.gms:play-services-location:$playServicesLocationVersion"
+    implementation "androidx.work:work-runtime:$androidxWorkVersion"
+    implementation "androidx.biometric:biometric:$androidxBiometricVersion"
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+}
+
+apply from: 'capacitor.build.gradle'

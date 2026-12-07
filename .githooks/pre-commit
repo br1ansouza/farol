@@ -1,0 +1,15 @@
+#!/bin/bash
+set -e
+
+repo_root="$(git rev-parse --show-toplevel)"
+staged="$(git diff --cached --name-only --diff-filter=ACMR)"
+
+if grep -q '^frontend/' <<<"$staged"; then
+  echo "→ frontend: biome + tsc"
+  (cd "$repo_root/frontend" && bun run check)
+fi
+
+if grep -q '^backend/' <<<"$staged"; then
+  echo "→ backend: format + credo"
+  (cd "$repo_root/backend" && mix format --check-formatted && mix credo --strict)
+fi
