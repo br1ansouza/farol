@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { Botao } from '@/components/Botao';
+import { Marca } from '@/components/Marca';
 import { Aviso, Secao } from '@/components/Tela';
 import { acesso, ForaDoGrupo, mensagemDe } from '@/lib/acesso';
 import {
@@ -113,8 +114,8 @@ export function Inicio({ aoSairDoGrupo, aoGerarConvite, aoAbrirDiagnostico }: Pr
 
   return (
     <main className="flex min-h-dvh flex-col gap-6 px-5 pt-[calc(env(safe-area-inset-top)+20px)] pb-[calc(env(safe-area-inset-bottom)+12px)]">
-      <header>
-        <p className="text-caption text-ink-faint">Farol</p>
+      <header className="flex flex-col gap-5">
+        <Marca />
         <h1 className="font-semibold text-ink text-title">{grupo?.nome ?? 'Grupo'}</h1>
       </header>
 
