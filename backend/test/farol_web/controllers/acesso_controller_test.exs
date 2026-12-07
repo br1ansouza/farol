@@ -110,6 +110,35 @@ defmodule FarolWeb.AcessoControllerTest do
       assert json_response(repetida, 401)
     end
 
+    test "a forma espelhada da mesma assinatura não passa como requisição nova", %{dono: dono} do
+      primeira = requisitar(build_conn(), dono, :post, "/api/grupo/trancar")
+      assert json_response(primeira, 200)
+
+      [original] = for {"x-farol-assinatura", valor} <- primeira.req_headers, do: valor
+
+      {:"ECDSA-Sig-Value", r, s} =
+        :public_key.der_decode(:"ECDSA-Sig-Value", Base.decode64!(original))
+
+      n = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
+
+      espelhada =
+        :public_key.der_encode(:"ECDSA-Sig-Value", {:"ECDSA-Sig-Value", r, n - s})
+        |> Base.encode64()
+
+      refute espelhada == original
+
+      cabecalhos =
+        Enum.map(primeira.req_headers, fn
+          {"x-farol-assinatura", _} -> {"x-farol-assinatura", espelhada}
+          outro -> outro
+        end)
+
+      repetida =
+        build_conn() |> Map.put(:req_headers, cabecalhos) |> post("/api/grupo/trancar", "")
+
+      assert json_response(repetida, 401)
+    end
+
     test "assinatura não vale para outro caminho", %{dono: dono} do
       assinada = requisitar(build_conn(), dono, :get, "/api/grupo")
 

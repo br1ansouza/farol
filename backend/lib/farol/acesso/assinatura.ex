@@ -8,6 +8,8 @@ defmodule Farol.Acesso.Assinatura do
   @secp256r1 {1, 2, 840, 10_045, 3, 1, 7}
   # Chave pública P-256 em SubjectPublicKeyInfo tem sempre 91 bytes.
   @tamanho_da_chave 91
+  # Ordem do grupo da curva P-256.
+  @ordem_da_curva 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
 
   @spec chave_valida?(term()) :: boolean()
   def chave_valida?(der), do: match?({:ok, _}, decodificar(der))
@@ -24,6 +26,20 @@ defmodule Farol.Acesso.Assinatura do
       {:ok, chave} -> verificar(texto, assinatura, chave)
       :error -> false
     end
+  end
+
+  @doc """
+  Identificador da assinatura para o controle de repetição.
+
+  Em ECDSA, (r, s) e (r, n - s) valem para a mesma mensagem. Os dois viram o
+  mesmo identificador, para que a segunda forma não passe como requisição nova.
+  """
+  @spec identificador(binary()) :: {:ok, {pos_integer(), pos_integer()}} | :error
+  def identificador(assinatura) do
+    {:"ECDSA-Sig-Value", r, s} = :public_key.der_decode(:"ECDSA-Sig-Value", assinatura)
+    {:ok, {r, min(s, @ordem_da_curva - s)}}
+  rescue
+    _ -> :error
   end
 
   defp verificar(texto, assinatura, chave) do

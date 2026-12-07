@@ -126,7 +126,8 @@ defmodule Farol.Acesso do
          %Aparelho{} = aparelho <- Repo.get(Aparelho, aparelho_id),
          texto = Assinatura.texto_assinado(metodo, caminho, quando, corpo),
          true <- Assinatura.confere?(aparelho.chave_publica, texto, assinatura_bruta),
-         true <- Limite.primeira_vez?(assinatura_bruta, 2 * @tolerancia_do_relogio_s) do
+         {:ok, identificador} <- Assinatura.identificador(assinatura_bruta),
+         true <- Limite.primeira_vez?({aparelho.id, identificador}, 2 * @tolerancia_do_relogio_s) do
       {:ok, aparelho}
     else
       _ -> :error

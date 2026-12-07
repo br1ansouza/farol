@@ -42,10 +42,10 @@ defmodule Farol.Acesso.Limite do
     end
   end
 
-  @doc "Verdadeiro só na primeira vez que a assinatura aparece dentro da validade dela."
-  @spec primeira_vez?(binary(), pos_integer()) :: boolean()
-  def primeira_vez?(assinatura, validade_s) do
-    :ets.insert_new(@vistas, {assinatura, System.os_time(:second) + validade_s})
+  @doc "Verdadeiro só na primeira vez que o identificador aparece dentro da validade dele."
+  @spec primeira_vez?(term(), pos_integer()) :: boolean()
+  def primeira_vez?(identificador, validade_s) do
+    :ets.insert_new(@vistas, {identificador, System.os_time(:second) + validade_s})
   end
 
   def zerar do
