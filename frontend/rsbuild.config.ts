@@ -39,6 +39,14 @@ export default defineConfig({
       index: './src/app/main.tsx',
     },
   },
+  tools: {
+    rspack: {
+      // O MapLibre monta o endereço do próprio worker em tempo de execução e o
+      // empacotador avisa que não sabe qual arquivo é. Aqui o worker é informado
+      // à mão (setWorkerUrl em MapaGl.tsx), então esse aviso não se aplica.
+      ignoreWarnings: [{ module: /maplibre-gl\.mjs$/, message: /Dynamic module path/ }],
+    },
+  },
   output: {
     // O app roda de dentro do APK; mapa de código não vai junto.
     sourceMap: !isProd,
