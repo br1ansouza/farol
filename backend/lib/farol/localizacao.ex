@@ -4,6 +4,7 @@ defmodule Farol.Localizacao do
   """
 
   alias Farol.Localizacao.{Estado, Posicao}
+  alias Farol.Percursos
   alias Farol.Repo
 
   @tamanho_maximo_lote 500
@@ -36,11 +37,24 @@ defmodule Farol.Localizacao do
       |> Enum.map(fn {:ok, posicao} -> Map.put(posicao, :inserted_at, recebida_em) end)
       |> Enum.uniq_by(& &1.id)
 
-    Repo.insert_all(Posicao, linhas, on_conflict: :nothing, conflict_target: :id)
+    # Só o que entrou agora segue adiante: lote reenviado não reabre percurso já fechado.
+    {_, inseridas} =
+      Repo.insert_all(Posicao, linhas,
+        on_conflict: :nothing,
+        conflict_target: :id,
+        returning: [:id]
+      )
 
-    case Enum.max_by(linhas, & &1.registrada_em, DateTime, fn -> nil end) do
+    ids_novos = MapSet.new(inseridas, & &1.id)
+    novas = Enum.filter(linhas, &MapSet.member?(ids_novos, &1.id))
+
+    case Enum.max_by(novas, & &1.registrada_em, DateTime, fn -> nil end) do
       nil -> :ok
       mais_recente -> Estado.atualizar(aparelho_id, mais_recente)
+    end
+
+    for percurso <- Percursos.acompanhar(aparelho_id, novas) do
+      FarolWeb.Endpoint.broadcast("grupo:#{percurso.grupo_id}", "percurso", %{id: percurso.id})
     end
 
     {:ok, %{aceitas: length(linhas), rejeitadas: length(rejeitadas)}}

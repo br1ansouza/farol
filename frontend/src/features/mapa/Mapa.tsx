@@ -3,16 +3,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar } from '@/components/Avatar';
 import { Aviso } from '@/components/Tela';
 import { FolhaDeLugares } from '@/features/lugares/FolhaDeLugares';
+import { FolhaDePercursos } from '@/features/percursos/FolhaDePercursos';
 import { acesso, ForaDoGrupo, mensagemDe } from '@/lib/acesso';
 import { descrever, inicial } from '@/lib/estado';
 import {
   type Aparelho,
   buscarGrupo,
   buscarLugares,
+  buscarPercursos,
   type Grupo,
   grupoEmCache,
   guardar,
   type Lugar,
+  type Percurso,
 } from '@/lib/grupo';
 import { type AparelhoNoMapa, mapa } from '@/lib/mapa';
 import { acompanharGrupo } from '@/lib/tempoReal';
@@ -22,6 +25,14 @@ interface Props {
   aoSairDoGrupo: () => void;
   aoAbrirGrupo: () => void;
 }
+
+type Aba = 'aparelhos' | 'percursos' | 'lugares';
+
+const abas: { aba: Aba; rotulo: string }[] = [
+  { aba: 'aparelhos', rotulo: 'Aparelhos' },
+  { aba: 'percursos', rotulo: 'Percursos' },
+  { aba: 'lugares', rotulo: 'Lugares' },
+];
 
 const temaEscuro = () => window.matchMedia('(prefers-color-scheme: dark)').matches;
 
@@ -33,15 +44,21 @@ export function Mapa({ servidor, aoSairDoGrupo, aoAbrirGrupo }: Props) {
   const [erro, setErro] = useState<string | null>(null);
   const [agora, setAgora] = useState(Date.now);
   const [lugares, setLugares] = useState<Lugar[]>([]);
-  const [aba, setAba] = useState<'aparelhos' | 'lugares'>('aparelhos');
+  const [percursos, setPercursos] = useState<Percurso[]>([]);
+  const [aba, setAba] = useState<Aba>('aparelhos');
   const [criandoLugar, setCriandoLugar] = useState(false);
   const area = useRef<HTMLDivElement>(null);
 
   const atualizar = useCallback(async () => {
     try {
-      const [novoGrupo, novosLugares] = await Promise.all([buscarGrupo(), buscarLugares()]);
+      const [novoGrupo, novosLugares, novosPercursos] = await Promise.all([
+        buscarGrupo(),
+        buscarLugares(),
+        buscarPercursos(),
+      ]);
       setGrupo(novoGrupo);
       setLugares(novosLugares);
+      setPercursos(novosPercursos);
       setAgora(Date.now());
       setErro(null);
     } catch (falha) {
@@ -71,6 +88,7 @@ export function Mapa({ servidor, aoSairDoGrupo, aoAbrirGrupo }: Props) {
         );
       },
       aoSairAparelho: () => void atualizar(),
+      aoTerminarPercurso: () => void atualizar(),
     });
 
     return () => {
@@ -185,27 +203,31 @@ export function Mapa({ servidor, aoSairDoGrupo, aoAbrirGrupo }: Props) {
       >
         <header className="flex min-h-14 items-center justify-between gap-3 px-5 pt-1">
           <h1 className="truncate font-semibold text-ink text-title">{grupo?.nome ?? 'Grupo'}</h1>
-          <nav className="-mr-3 flex shrink-0">
+          <button
+            type="button"
+            onClick={aoAbrirGrupo}
+            className="-mr-3 min-h-12 shrink-0 px-3 text-body text-ink-soft active:opacity-70"
+          >
+            Grupo
+          </button>
+        </header>
+
+        <nav className="flex gap-1 px-2">
+          {abas.map(({ aba: qual, rotulo }) => (
             <button
+              key={qual}
               type="button"
-              aria-pressed={aba === 'lugares'}
+              aria-pressed={aba === qual}
               onClick={() => {
-                setAba(aba === 'lugares' ? 'aparelhos' : 'lugares');
+                setAba(qual);
                 setCriandoLugar(false);
               }}
-              className="min-h-12 px-3 text-body text-ink-soft active:opacity-70 aria-pressed:text-ink"
+              className="min-h-12 px-3 text-body text-ink-faint active:opacity-70 aria-pressed:text-ink"
             >
-              {aba === 'lugares' ? 'Aparelhos' : 'Lugares'}
+              {rotulo}
             </button>
-            <button
-              type="button"
-              onClick={aoAbrirGrupo}
-              className="min-h-12 px-3 text-body text-ink-soft active:opacity-70"
-            >
-              Grupo
-            </button>
-          </nav>
-        </header>
+          ))}
+        </nav>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5">
           {erro && (
@@ -213,6 +235,8 @@ export function Mapa({ servidor, aoSairDoGrupo, aoAbrirGrupo }: Props) {
               <Aviso>{erro}</Aviso>
             </div>
           )}
+
+          {aba === 'percursos' && <FolhaDePercursos percursos={percursos} />}
 
           {aba === 'lugares' && (
             <FolhaDeLugares

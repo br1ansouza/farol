@@ -6,6 +6,7 @@ import type { EstadoDoAparelho } from './grupo';
 interface Ouvintes {
   aoMudarEstado: (id: string, estado: EstadoDoAparelho) => void;
   aoSairAparelho: (id: string) => void;
+  aoTerminarPercurso: () => void;
 }
 
 const RECONEXAO_MS = [1000, 3000, 8000, 20000];
@@ -63,6 +64,7 @@ export function acompanharGrupo(servidor: string, ouvintes: Ouvintes): () => voi
       ouvintes.aoMudarEstado(id, estado),
     );
     canal.on('aparelho_saiu', ({ id }: { id: string }) => ouvintes.aoSairAparelho(id));
+    canal.on('percurso', () => ouvintes.aoTerminarPercurso());
 
     socket = novo;
     novo.connect();

@@ -81,5 +81,23 @@ export const buscarLugares = async () =>
   (await api<{ lugares: Lugar[] }>('GET', '/api/lugares')).lugares;
 export const criarLugar = (lugar: Omit<Lugar, 'id'>) => api<Lugar>('POST', '/api/lugares', lugar);
 export const removerLugar = (id: string) => api<void>('DELETE', `/api/lugares/${id}`);
+export interface Percurso {
+  id: string;
+  aparelho_id: string;
+  aparelho: string;
+  inicio_em: string;
+  fim_em: string;
+  origem: string | null;
+  destino: string | null;
+  duracao_s: number;
+  distancia_m: number;
+  velocidade_media_ms: number;
+  velocidade_maxima_ms: number;
+}
+
+export const buscarPercursos = async () =>
+  (await api<{ percursos: Percurso[] }>('GET', '/api/percursos')).percursos;
+export const buscarTracado = async (id: string) =>
+  (await api<{ pontos: [number, number][] }>('GET', `/api/percursos/${id}/tracado`)).pontos;
 export const buscarEventos = async () =>
   (await api<{ eventos: Evento[] }>('GET', '/api/eventos')).eventos;
