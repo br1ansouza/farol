@@ -24,8 +24,17 @@ defmodule Farol.Localizacao.Estado do
       ultima_bateria: posicao.bateria
     ]
 
-    grupo_id = Repo.one!(from a in Aparelho, where: a.id == ^aparelho_id, select: a.grupo_id)
+    anterior = Repo.get!(Aparelho, aparelho_id)
+    grupo_id = anterior.grupo_id
     lugar = Lugares.em(grupo_id, posicao.lat, posicao.lon)
+    lugar_id = lugar && lugar.id
+
+    # "Em Casa há 2 h": o relógio só zera quando muda o estado ou o lugar.
+    desde =
+      if anterior.ultimo_estado == posicao.estado and anterior.lugar_id == lugar_id and
+           anterior.estado_desde,
+         do: anterior.estado_desde,
+         else: posicao.registrada_em
 
     # Lote atrasado (fila de quando estava sem rede) não sobrescreve estado mais novo.
     consulta =
@@ -34,7 +43,9 @@ defmodule Farol.Localizacao.Estado do
           a.id == ^aparelho_id and (is_nil(a.visto_em) or a.visto_em < ^posicao.registrada_em),
         select: a
 
-    case Repo.update_all(consulta, set: [{:lugar_id, lugar && lugar.id} | mudancas]) do
+    case Repo.update_all(consulta,
+           set: [{:lugar_id, lugar_id}, {:estado_desde, desde} | mudancas]
+         ) do
       {1, [aparelho]} ->
         estado = de(%{aparelho | lugar: lugar})
 
@@ -61,6 +72,7 @@ defmodule Farol.Localizacao.Estado do
       estado: aparelho.ultimo_estado,
       bateria: aparelho.ultima_bateria,
       visto_em: aparelho.visto_em,
+      desde: aparelho.estado_desde || aparelho.visto_em,
       lugar: nome_do_lugar(aparelho.lugar)
     }
   end
