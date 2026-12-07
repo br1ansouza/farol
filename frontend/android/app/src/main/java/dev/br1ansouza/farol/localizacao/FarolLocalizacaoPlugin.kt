@@ -18,8 +18,8 @@ import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 
 /**
- * Ponte entre a interface e a localização nativa. A interface só configura,
- * liga, desliga e lê o diagnóstico; a coleta não depende dela.
+ * Ponte entre a interface e a localização nativa. A interface só liga, desliga
+ * e lê o diagnóstico; a coleta não depende dela.
  */
 @CapacitorPlugin(
     name = "FarolLocalizacao",
@@ -62,7 +62,7 @@ class FarolLocalizacaoPlugin : Plugin() {
         call.resolve(
             JSObject().apply {
                 put("ativo", armazem.ativo)
-                put("configurado", armazem.urlDoServidor != null && armazem.tokenDeDesenvolvimento != null)
+                put("membro", armazem.membro)
                 put("estado", situacao.estado.nome)
                 put("coleta", situacao.coleta.name.lowercase())
                 put("economia", situacao.economia)
@@ -75,26 +75,6 @@ class FarolLocalizacaoPlugin : Plugin() {
                 put("depuravel", depuravel)
             },
         )
-    }
-
-    @PluginMethod
-    fun configurar(call: PluginCall) {
-        val url = call.getString("urlDoServidor")?.trimEnd('/')
-        val token = call.getString("token")
-        if (url.isNullOrBlank() || token.isNullOrBlank()) {
-            call.reject("Informe urlDoServidor e token.")
-            return
-        }
-        // Fora do build de depuração, posição só trafega com TLS.
-        if (!url.startsWith("https://") && !(depuravel && url.startsWith("http://"))) {
-            call.reject("O endereço do servidor precisa usar https.")
-            return
-        }
-        Armazem(context).apply {
-            urlDoServidor = url
-            tokenDeDesenvolvimento = token
-        }
-        call.resolve()
     }
 
     @PluginMethod
@@ -132,6 +112,10 @@ class FarolLocalizacaoPlugin : Plugin() {
     @SuppressLint("MissingPermission")
     @PluginMethod
     fun ativar(call: PluginCall) {
+        if (!Armazem(context).membro) {
+            call.reject("Entre em um grupo antes de compartilhar a localização.")
+            return
+        }
         if (!Permissoes.segundoPlano(context) || !Permissoes.atividade(context)) {
             call.reject("Faltam permissões de localização em segundo plano ou de atividade física.")
             return

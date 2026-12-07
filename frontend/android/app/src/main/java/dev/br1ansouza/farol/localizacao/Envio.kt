@@ -3,11 +3,12 @@ package dev.br1ansouza.farol.localizacao
 import android.content.Context
 import androidx.work.Worker
 import androidx.work.WorkerParameters
+import dev.br1ansouza.farol.acesso.Api
+import dev.br1ansouza.farol.acesso.Sessao
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
-import java.net.URL
 import java.time.Instant
 
 /**
@@ -18,10 +19,8 @@ class Envio(context: Context, parametros: WorkerParameters) : Worker(context, pa
 
     override fun doWork(): Result {
         val armazem = Armazem(applicationContext)
-        val url = armazem.urlDoServidor
-        val token = armazem.tokenDeDesenvolvimento
-        // Sem servidor configurado não há para onde mandar; a fila fica guardada.
-        if (url == null || token == null) return Result.success()
+        // Fora de grupo não há para onde mandar; a fila fica guardada.
+        if (!armazem.membro) return Result.success()
 
         val fila = Fila.de(applicationContext)
         while (true) {
@@ -29,7 +28,7 @@ class Envio(context: Context, parametros: WorkerParameters) : Worker(context, pa
             if (lote.isEmpty()) return Result.success()
 
             val status = try {
-                enviar(URL("$url/api/posicoes"), token, corpo(armazem.idDoAparelho, lote))
+                Api.assinada(applicationContext, "POST", "/api/posicoes", corpo(lote)).status
             } catch (_: IOException) {
                 armazem.contar(Contador.FALHAS_DE_ENVIO)
                 return Result.retry()
@@ -45,7 +44,13 @@ class Envio(context: Context, parametros: WorkerParameters) : Worker(context, pa
                     armazem.contar(Contador.FALHAS_DE_ENVIO)
                     return Result.retry()
                 }
-                // Credencial ou formato recusados: repetir não resolve.
+                // O servidor não reconhece mais este aparelho: foi removido do grupo.
+                // Para de coletar e apaga o que ainda não tinha subido.
+                HttpURLConnection.HTTP_UNAUTHORIZED -> {
+                    Sessao.encerrar(applicationContext)
+                    return Result.failure()
+                }
+                // Formato recusado: repetir não resolve.
                 else -> {
                     armazem.contar(Contador.FALHAS_DE_ENVIO)
                     return Result.failure()
@@ -54,23 +59,7 @@ class Envio(context: Context, parametros: WorkerParameters) : Worker(context, pa
         }
     }
 
-    private fun enviar(url: URL, token: String, corpo: String): Int {
-        val conexao = url.openConnection() as HttpURLConnection
-        try {
-            conexao.requestMethod = "POST"
-            conexao.connectTimeout = 15_000
-            conexao.readTimeout = 15_000
-            conexao.doOutput = true
-            conexao.setRequestProperty("content-type", "application/json")
-            conexao.setRequestProperty("authorization", "Bearer $token")
-            conexao.outputStream.use { it.write(corpo.toByteArray()) }
-            return conexao.responseCode
-        } finally {
-            conexao.disconnect()
-        }
-    }
-
-    private fun corpo(idDoAparelho: String, lote: List<PosicaoNaFila>): String {
+    private fun corpo(lote: List<PosicaoNaFila>): String {
         val posicoes = JSONArray()
         for (posicao in lote) {
             val a = posicao.amostra
@@ -88,7 +77,7 @@ class Envio(context: Context, parametros: WorkerParameters) : Worker(context, pa
                 },
             )
         }
-        return JSONObject().put("aparelho_id", idDoAparelho).put("posicoes", posicoes).toString()
+        return JSONObject().put("posicoes", posicoes).toString()
     }
 
     companion object {

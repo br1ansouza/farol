@@ -1,0 +1,54 @@
+import { api } from './acesso';
+
+export interface Aparelho {
+  id: string;
+  nome: string;
+  entrou_em: string;
+  este: boolean;
+}
+
+export interface Grupo {
+  nome: string;
+  trancado: boolean;
+  aceita_novos: boolean;
+  tranca_sozinho_em: string;
+  aparelhos: Aparelho[];
+}
+
+export interface Evento {
+  id: string;
+  tipo: string;
+  aparelho: string | null;
+  em: string;
+}
+
+const CACHE = 'farol:grupo';
+
+// Último estado conhecido, para o app abrir mostrando algo na hora.
+// Guarda só nomes; credencial nenhuma passa pela WebView.
+export function grupoEmCache(): Grupo | null {
+  try {
+    const texto = localStorage.getItem(CACHE);
+    return texto ? (JSON.parse(texto) as Grupo) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function limparCache() {
+  localStorage.removeItem(CACHE);
+}
+
+function guardar(grupo: Grupo): Grupo {
+  localStorage.setItem(CACHE, JSON.stringify(grupo));
+  return grupo;
+}
+
+export const buscarGrupo = async () => guardar(await api<Grupo>('GET', '/api/grupo'));
+export const trancar = async () => guardar(await api<Grupo>('POST', '/api/grupo/trancar'));
+export const destrancar = async () => guardar(await api<Grupo>('POST', '/api/grupo/destrancar'));
+export const trocarChave = async () =>
+  (await api<{ chave: string }>('POST', '/api/grupo/chave')).chave;
+export const removerAparelho = (id: string) => api<void>('DELETE', `/api/aparelhos/${id}`);
+export const buscarEventos = async () =>
+  (await api<{ eventos: Evento[] }>('GET', '/api/eventos')).eventos;

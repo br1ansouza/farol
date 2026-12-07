@@ -1,38 +1,104 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { Bloqueio } from '@/features/bloqueio/Bloqueio';
 import { Diagnostico } from '@/features/diagnostico/Diagnostico';
+import { ChaveDoGrupo } from '@/features/entrada/ChaveDoGrupo';
+import { Entrada } from '@/features/entrada/Entrada';
+import { Inicio } from '@/features/inicio/Inicio';
+import { acesso, type EstadoDoAcesso, noAparelho } from '@/lib/acesso';
+import { limparCache } from '@/lib/grupo';
 
 type Tela = 'inicio' | 'diagnostico';
 
-export function App() {
-  const [tela, setTela] = useState<Tela>('inicio');
+// Voltar ao app depois deste tempo fora pede o desbloqueio de novo.
+const TEMPO_PARA_BLOQUEAR_MS = 60_000;
 
-  if (tela === 'diagnostico') {
-    return <Diagnostico aoVoltar={() => setTela('inicio')} />;
+export function App() {
+  const [estado, setEstado] = useState<EstadoDoAcesso | null>(null);
+  const [liberado, setLiberado] = useState(false);
+  const [tela, setTela] = useState<Tela>('inicio');
+  const [chaveNova, setChaveNova] = useState<string | null>(null);
+  const saiuEm = useRef<number | null>(null);
+
+  const carregar = useCallback(async () => setEstado(await acesso.estado()), []);
+
+  useEffect(() => {
+    if (!noAparelho) return;
+    void carregar();
+
+    const ouvinte = acesso.addListener('conviteAberto', ({ link }) =>
+      setEstado((atual) => (atual && !atual.membro ? { ...atual, convite: link } : atual)),
+    );
+    const aoMudarVisibilidade = () => {
+      if (document.visibilityState === 'hidden') {
+        saiuEm.current = Date.now();
+      } else if (saiuEm.current && Date.now() - saiuEm.current > TEMPO_PARA_BLOQUEAR_MS) {
+        setLiberado(false);
+      }
+    };
+    document.addEventListener('visibilitychange', aoMudarVisibilidade);
+    return () => {
+      void ouvinte.then((o) => o.remove());
+      document.removeEventListener('visibilitychange', aoMudarVisibilidade);
+    };
+  }, [carregar]);
+
+  const aoSairDoGrupo = useCallback(() => {
+    limparCache();
+    setTela('inicio');
+    setChaveNova(null);
+    void carregar();
+  }, [carregar]);
+
+  if (!noAparelho) {
+    return (
+      <main className="flex min-h-dvh flex-col justify-center gap-2 px-5">
+        <h1 className="font-semibold text-ink text-title">Farol</h1>
+        <p className="max-w-[32ch] text-body text-ink-soft">
+          O Farol roda só como app Android. No navegador não há o que mostrar.
+        </p>
+      </main>
+    );
   }
 
+  // Enquanto o estado não chega, a tela fica no fundo do app: sem indicador de espera.
+  if (!estado) return null;
+
+  if (!estado.membro) {
+    return (
+      <Entrada
+        key={estado.convite ?? 'sem-convite'}
+        nomeSugerido={estado.nomeSugerido}
+        convite={estado.convite}
+        aoEntrar={({ chave }) => {
+          // Quem acabou de digitar a chave ou o segredo já provou quem é.
+          setLiberado(true);
+          setChaveNova(chave);
+          void carregar();
+        }}
+      />
+    );
+  }
+
+  if (!liberado) return <Bloqueio aoLiberar={() => setLiberado(true)} />;
+
+  if (chaveNova && estado.servidor) {
+    return (
+      <ChaveDoGrupo
+        chave={chaveNova}
+        servidor={estado.servidor}
+        aoConcluir={() => setChaveNova(null)}
+      />
+    );
+  }
+
+  if (tela === 'diagnostico') return <Diagnostico aoVoltar={() => setTela('inicio')} />;
+
   return (
-    <main className="flex min-h-dvh flex-col px-5 pt-[calc(env(safe-area-inset-top)+20px)] pb-[calc(env(safe-area-inset-bottom)+12px)]">
-      <header>
-        <h1 className="font-semibold text-ink text-title">Farol</h1>
-      </header>
-
-      <section className="flex flex-1 flex-col items-start justify-center gap-2">
-        <h2 className="font-medium text-body text-ink">Nenhum aparelho ainda</h2>
-        <p className="max-w-[32ch] text-body text-ink-soft">
-          Quando este aparelho entrar em um grupo, quem estiver nele aparece aqui.
-        </p>
-      </section>
-
-      <footer>
-        <button
-          type="button"
-          onClick={() => setTela('diagnostico')}
-          className="-ml-3 min-h-12 px-3 text-body text-ink-soft active:opacity-70"
-        >
-          Diagnóstico
-        </button>
-      </footer>
-    </main>
+    <Inicio
+      aoSairDoGrupo={aoSairDoGrupo}
+      aoGerarConvite={setChaveNova}
+      aoAbrirDiagnostico={() => setTela('diagnostico')}
+    />
   );
 }
