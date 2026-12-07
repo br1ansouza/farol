@@ -1,6 +1,15 @@
 import { describe, expect, test } from 'bun:test';
 
-import { descrever, distancia, duracao, haQuanto, inicial, resumo, trajeto } from './estado';
+import {
+  descrever,
+  distancia,
+  duracao,
+  haQuanto,
+  inicial,
+  resumo,
+  situacao,
+  trajeto,
+} from './estado';
 import type { EstadoDoAparelho } from './grupo';
 
 const agora = new Date('2026-12-07T15:00:00Z').getTime();
@@ -14,28 +23,43 @@ const estado = (extra: Partial<EstadoDoAparelho>): EstadoDoAparelho => ({
   estado: 'parado',
   bateria: 80,
   visto_em: '2026-12-07T14:58:00Z',
+  desde: '2026-12-07T14:58:00Z',
   ...extra,
 });
 
-describe('descrever', () => {
+describe('situação do aparelho', () => {
   test('sem posição', () => {
+    expect(situacao(null, agora).titulo).toBe('Sem posição ainda');
     expect(descrever(null, agora)).toBe('Sem posição ainda');
   });
 
-  test('parado e andando mostram quando foi visto', () => {
-    expect(descrever(estado({}), agora)).toBe('Parado · há 2 min');
-    expect(descrever(estado({ estado: 'andando' }), agora)).toBe('Andando · há 2 min');
+  test('em veículo: a velocidade é o que importa', () => {
+    const emVeiculo = estado({
+      estado: 'em_veiculo',
+      velocidade_ms: 17.2,
+      desde: '2026-12-07T14:40:00Z',
+    });
+
+    expect(situacao(emVeiculo, agora)).toEqual({
+      titulo: '62 km/h',
+      detalhe: 'Em movimento há 20 min',
+    });
+    expect(descrever(emVeiculo, agora)).toBe('62 km/h · em movimento');
+    expect(situacao(estado({ estado: 'em_veiculo' }), agora).titulo).toBe('Em movimento');
   });
 
-  test('parado em um lugar do grupo diz o nome', () => {
-    expect(descrever(estado({ lugar: 'Casa' }), agora)).toBe('Parado em Casa · há 2 min');
+  test('parado: onde está e há quanto tempo', () => {
+    const emCasa = estado({ lugar: 'Casa', desde: '2026-12-07T12:50:00Z' });
+
+    expect(situacao(emCasa, agora)).toEqual({ titulo: 'Em Casa', detalhe: 'há 2 h 10 min' });
+    expect(descrever(emCasa, agora)).toBe('Em Casa há 2 h 10 min');
+    expect(descrever(estado({ desde: '2026-12-07T14:25:00Z' }), agora)).toBe('Parado há 35 min');
   });
 
-  test('em veículo mostra a velocidade em km/h', () => {
-    expect(descrever(estado({ estado: 'em_veiculo', velocidade_ms: 17.2 }), agora)).toBe(
-      'Em movimento, 62 km/h · há 2 min',
+  test('andando', () => {
+    expect(descrever(estado({ estado: 'andando', desde: '2026-12-07T14:55:00Z' }), agora)).toBe(
+      'Andando há 5 min',
     );
-    expect(descrever(estado({ estado: 'em_veiculo' }), agora)).toBe('Em movimento · há 2 min');
   });
 });
 

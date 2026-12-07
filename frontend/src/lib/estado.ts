@@ -57,15 +57,44 @@ export function resumo(percurso: {
   ].join(' · ');
 }
 
-/** Diz o fato, curto: "Em movimento, 62 km/h", "Parado · visto há 2 h". */
-export function descrever(estado: EstadoDoAparelho | null, agora = Date.now()): string {
-  if (!estado) return 'Sem posição ainda';
+export function haQuantoTempo(desde: string, agora = Date.now()): string {
+  const minutos = Math.max(0, Math.round((agora - new Date(desde).getTime()) / 60_000));
+  if (minutos < 1) return 'agora há pouco';
+  if (minutos < 60) return `há ${minutos} min`;
+  const horas = Math.floor(minutos / 60);
+  const resto = minutos % 60;
+  if (horas < 24) return resto === 0 ? `há ${horas} h` : `há ${horas} h ${resto} min`;
+  const dias = Math.round(horas / 24);
+  return dias === 1 ? 'há 1 dia' : `há ${dias} dias`;
+}
 
-  const visto = haQuanto(estado.visto_em, agora);
+/**
+ * O que importa sobre um aparelho, em duas linhas: a velocidade se está em
+ * movimento, ou onde está e há quanto tempo.
+ */
+export function situacao(
+  estado: EstadoDoAparelho | null,
+  agora = Date.now(),
+): { titulo: string; detalhe: string } {
+  if (!estado)
+    return { titulo: 'Sem posição ainda', detalhe: 'Aparece quando este aparelho compartilhar.' };
+
+  const tempo = haQuantoTempo(estado.desde, agora);
   if (estado.estado === 'em_veiculo') {
-    const kmh = estado.velocidade_ms === null ? null : Math.round(estado.velocidade_ms * 3.6);
-    return `${kmh === null ? 'Em movimento' : `Em movimento, ${kmh} km/h`} · ${visto}`;
+    return {
+      titulo: estado.velocidade_ms === null ? 'Em movimento' : `${kmh(estado.velocidade_ms)} km/h`,
+      detalhe: `Em movimento ${tempo}`,
+    };
   }
-  const onde = estado.lugar ? ` em ${estado.lugar}` : '';
-  return `${estado.estado === 'andando' ? 'Andando' : 'Parado'}${onde} · ${visto}`;
+  if (estado.estado === 'andando') {
+    return { titulo: estado.lugar ? `Andando em ${estado.lugar}` : 'Andando', detalhe: tempo };
+  }
+  return { titulo: estado.lugar ? `Em ${estado.lugar}` : 'Parado', detalhe: tempo };
+}
+
+/** A situação em uma linha, para a lista: "62 km/h", "Em Casa há 2 h". */
+export function descrever(estado: EstadoDoAparelho | null, agora = Date.now()): string {
+  const { titulo, detalhe } = situacao(estado, agora);
+  if (!estado) return titulo;
+  return estado.estado === 'em_veiculo' ? `${titulo} · em movimento` : `${titulo} ${detalhe}`;
 }

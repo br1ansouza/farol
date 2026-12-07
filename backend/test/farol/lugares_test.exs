@@ -78,6 +78,36 @@ defmodule Farol.LugaresTest do
     assert lugar_de(aparelho) == nil
   end
 
+  test "o relógio do estado só zera quando muda o estado ou o lugar" do
+    %{aparelho: aparelho} = grupo_fixture()
+    {:ok, _} = Lugares.criar(aparelho, @casa)
+    inicio = DateTime.add(DateTime.utc_now(), -3600, :second)
+    em = fn segundos -> inicio |> DateTime.add(segundos, :second) |> DateTime.to_iso8601() end
+    desde = fn -> hd(Acesso.grupo_de(aparelho).aparelhos).estado_desde end
+
+    {:ok, _} =
+      Localizacao.registrar_lote(aparelho.id, [posicao(-30.5, %{"registrada_em" => em.(0)})])
+
+    chegada = desde.()
+
+    # Continua parado em casa: o relógio não mexe.
+    {:ok, _} =
+      Localizacao.registrar_lote(aparelho.id, [posicao(-30.5001, %{"registrada_em" => em.(600)})])
+
+    assert desde.() == chegada
+
+    # Saiu de casa: zera.
+    {:ok, _} =
+      Localizacao.registrar_lote(aparelho.id, [posicao(-30.52, %{"registrada_em" => em.(1200)})])
+
+    assert DateTime.diff(desde.(), chegada) == 1200
+
+    # Mesmo lugar nenhum, mas agora em veículo: zera de novo.
+    em_veiculo = posicao(-30.53, %{"registrada_em" => em.(1800), "estado" => "em_veiculo"})
+    {:ok, _} = Localizacao.registrar_lote(aparelho.id, [em_veiculo])
+    assert DateTime.diff(desde.(), chegada) == 1800
+  end
+
   test "lugar de outro grupo no mesmo ponto não aparece no estado" do
     %{aparelho: de_a} = grupo_fixture("A")
     %{aparelho: de_b} = grupo_fixture("B")

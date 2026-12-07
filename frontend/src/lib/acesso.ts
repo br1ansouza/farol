@@ -1,5 +1,7 @@
 import { Capacitor, type PluginListenerHandle, registerPlugin } from '@capacitor/core';
 
+import { acompanhar } from './servidor';
+
 export interface EstadoDoAcesso {
   membro: boolean;
   servidor: string | null;
@@ -69,11 +71,14 @@ export async function api<T>(
 ): Promise<T> {
   let resposta: { status: number; corpo: string };
   try {
-    resposta = await acesso.requisitar({
-      metodo,
-      caminho,
-      corpo: corpo === undefined ? undefined : JSON.stringify(corpo),
-    });
+    resposta = await acompanhar(
+      acesso.requisitar({
+        metodo,
+        caminho,
+        corpo: corpo === undefined ? undefined : JSON.stringify(corpo),
+      }),
+      (erro) => codigoDe(erro) === 'SEM_CONEXAO',
+    );
   } catch (erro) {
     const codigo = codigoDe(erro);
     if (codigo === 'REMOVIDO' || codigo === 'FORA_DE_GRUPO')

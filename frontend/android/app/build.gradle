@@ -7,7 +7,6 @@ def junitVersion = rootProject.ext.junitVersion
 def playServicesLocationVersion = '21.4.0'
 def androidxWorkVersion = '2.12.0'
 def androidxBiometricVersion = '1.4.0'
-def maplibreVersion = '13.8.0'
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
@@ -65,10 +64,6 @@ android {
     buildTypes {
         release {
             signingConfig signingConfigs.release
-            // O mapa traz biblioteca nativa por arquitetura; celular não usa x86.
-            ndk {
-                abiFilters 'arm64-v8a', 'armeabi-v7a'
-            }
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
@@ -84,7 +79,6 @@ dependencies {
     implementation "com.google.android.gms:play-services-location:$playServicesLocationVersion"
     implementation "androidx.work:work-runtime:$androidxWorkVersion"
     implementation "androidx.biometric:biometric:$androidxBiometricVersion"
-    implementation "org.maplibre.gl:android-sdk:$maplibreVersion"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown, ChevronUp, Menu, Minus, Plus, Scan } from 'lucide-react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Avatar } from '@/components/Avatar';
-import { Aviso } from '@/components/Tela';
+import { EstadoDoServidor } from '@/components/EstadoDoServidor';
 import { FolhaDeHistorico } from '@/features/historico/FolhaDeHistorico';
 import { FolhaDeLugares } from '@/features/lugares/FolhaDeLugares';
 import { FolhaDePercursos } from '@/features/percursos/FolhaDePercursos';
-import { acesso, ForaDoGrupo, mensagemDe } from '@/lib/acesso';
-import { descrever, inicial } from '@/lib/estado';
+import { ForaDoGrupo } from '@/lib/acesso';
+import { descrever, situacao } from '@/lib/estado';
 import {
   type Aparelho,
   buscarGrupo,
@@ -18,13 +19,19 @@ import {
   type Lugar,
   type Percurso,
 } from '@/lib/grupo';
-import { type AparelhoNoMapa, mapa } from '@/lib/mapa';
+import { mapa } from '@/lib/mapa';
+import { useEstadoDoServidor } from '@/lib/servidor';
 import { acompanharGrupo } from '@/lib/tempoReal';
+
+import { CartaoDoAparelho } from './CartaoDoAparelho';
+import { type Destino, Gaveta } from './Gaveta';
+import { MapaGl } from './MapaGl';
 
 interface Props {
   servidor: string;
   aoSairDoGrupo: () => void;
   aoAbrirGrupo: () => void;
+  aoAbrirDiagnostico: () => void;
 }
 
 type Aba = 'aparelhos' | 'percursos' | 'lugares';
@@ -35,21 +42,33 @@ const abas: { aba: Aba; rotulo: string }[] = [
   { aba: 'lugares', rotulo: 'Lugares' },
 ];
 
-const temaEscuro = () => window.matchMedia('(prefers-color-scheme: dark)').matches;
+// Com o servidor acordando, o app tenta de novo sozinho neste intervalo.
+const NOVA_TENTATIVA_MS = 5000;
+// Os tempos relativos ("há 5 min") andam sozinhos, sem depender de posição nova.
+const RELOGIO_MS = 30_000;
+const ZOOM_NA_PESSOA = 16;
 
-export function Mapa({ servidor, aoSairDoGrupo, aoAbrirGrupo }: Props) {
+export function Mapa({ servidor, aoSairDoGrupo, aoAbrirGrupo, aoAbrirDiagnostico }: Props) {
   // Abre com o último estado conhecido de cada aparelho; o servidor atualiza por trás.
   const [grupo, setGrupo] = useState<Grupo | null>(grupoEmCache);
-  const [selecionado, setSelecionado] = useState<string | null>(null);
-  const [fotos, setFotos] = useState<Record<string, string>>({});
-  const [erro, setErro] = useState<string | null>(null);
-  const [agora, setAgora] = useState(Date.now);
   const [lugares, setLugares] = useState<Lugar[]>([]);
   const [percursos, setPercursos] = useState<Percurso[]>([]);
+  const [agora, setAgora] = useState(Date.now);
+
+  const [selecionado, setSelecionado] = useState<string | null>(null);
+  const [aberta, setAberta] = useState(false);
   const [aba, setAba] = useState<Aba>('aparelhos');
   const [criandoLugar, setCriandoLugar] = useState(false);
   const [historicoDe, setHistoricoDe] = useState<string | null>(null);
-  const area = useRef<HTMLDivElement>(null);
+  const [menu, setMenu] = useState(false);
+
+  const estadoDoServidor = useEstadoDoServidor();
+  const folha = useRef<HTMLElement>(null);
+  const [alturaDaFolhaPx, setAlturaDaFolhaPx] = useState(0);
+
+  const aparelhos = useMemo(() => grupo?.aparelhos ?? [], [grupo]);
+  const escolhido = aparelhos.find((aparelho) => aparelho.id === selecionado);
+  const emHistorico = aparelhos.find((aparelho) => aparelho.id === historicoDe);
 
   const atualizar = useCallback(async () => {
     try {
@@ -62,10 +81,10 @@ export function Mapa({ servidor, aoSairDoGrupo, aoAbrirGrupo }: Props) {
       setLugares(novosLugares);
       setPercursos(novosPercursos);
       setAgora(Date.now());
-      setErro(null);
     } catch (falha) {
+      // Sem conexão não é erro para a pessoa resolver: o aviso do servidor explica
+      // e o que está na tela continua valendo.
       if (falha instanceof ForaDoGrupo) aoSairDoGrupo();
-      else setErro(mensagemDe(falha));
     }
   }, [aoSairDoGrupo]);
 
@@ -99,218 +118,314 @@ export function Mapa({ servidor, aoSairDoGrupo, aoAbrirGrupo }: Props) {
     };
   }, [atualizar, servidor]);
 
-  // Mapa nativo: ocupa a área livre acima da folha e some quando a tela sai.
   useEffect(() => {
-    const elemento = area.current;
-    if (!elemento) return;
+    if (estadoDoServidor === 'pronto') return;
+    const tentativa = window.setInterval(() => void atualizar(), NOVA_TENTATIVA_MS);
+    return () => window.clearInterval(tentativa);
+  }, [estadoDoServidor, atualizar]);
 
-    const mostrar = () => {
-      const { x, y, width, height } = elemento.getBoundingClientRect();
-      void mapa.mostrar({ regiao: { x, y, largura: width, altura: height }, escuro: temaEscuro() });
-    };
-    document.documentElement.classList.add('mapa-visivel');
-    mostrar();
-
-    const observador = new ResizeObserver(mostrar);
-    observador.observe(elemento);
-    const tema = window.matchMedia('(prefers-color-scheme: dark)');
-    tema.addEventListener('change', mostrar);
-    const toque = mapa.addListener('aparelhoTocado', ({ id }) => setSelecionado(id));
-
-    return () => {
-      observador.disconnect();
-      tema.removeEventListener('change', mostrar);
-      void toque.then((ouvinte) => ouvinte.remove());
-      document.documentElement.classList.remove('mapa-visivel');
-      void mapa.esconder();
-    };
+  useEffect(() => {
+    const relogio = window.setInterval(() => {
+      if (document.visibilityState === 'visible') setAgora(Date.now());
+    }, RELOGIO_MS);
+    return () => window.clearInterval(relogio);
   }, []);
 
-  // Fotos dos marcadores: o código nativo baixa uma vez por hash e devolve o arquivo.
-  const hashes = useMemo(
-    () => (grupo?.aparelhos ?? []).map((a) => `${a.id}:${a.foto_hash ?? ''}`).join(','),
-    [grupo],
-  );
-  // biome-ignore lint/correctness/useExhaustiveDependencies: só refaz quando alguma foto muda, não a cada posição
+  // O mapa ocupa a tela inteira por trás da folha; a altura dela vira margem,
+  // para o centro útil do mapa ficar na parte visível.
   useEffect(() => {
-    let ativo = true;
-    const comFoto = (grupo?.aparelhos ?? []).filter((a) => a.foto_hash);
-    void Promise.all(
-      comFoto.map(async (a) => {
-        try {
-          const { caminho } = await acesso.foto({
-            aparelhoId: a.id,
-            hash: a.foto_hash ?? '',
-            tamanho: 'pequena',
-          });
-          return [a.id, caminho] as const;
-        } catch {
-          return null;
-        }
-      }),
-    ).then((pares) => {
-      if (ativo) setFotos(Object.fromEntries(pares.filter((par) => par !== null)));
-    });
-    return () => {
-      ativo = false;
-    };
-  }, [hashes]);
+    const elemento = folha.current;
+    if (!elemento) return;
+    const medir = () => setAlturaDaFolhaPx(elemento.getBoundingClientRect().height);
+    medir();
+    const observador = new ResizeObserver(medir);
+    observador.observe(elemento);
+    return () => observador.disconnect();
+  }, []);
 
   useEffect(() => {
-    const noMapa: AparelhoNoMapa[] = (grupo?.aparelhos ?? []).flatMap((a) =>
-      a.estado
-        ? [
-            {
-              id: a.id,
-              lat: a.estado.lat,
-              lon: a.estado.lon,
-              inicial: inicial(a.nome),
-              foto: fotos[a.id],
-              selecionado: a.id === selecionado,
-            },
-          ]
-        : [],
-    );
-    void mapa.definirAparelhos({ aparelhos: noMapa });
-  }, [grupo, fotos, selecionado]);
-
-  useEffect(() => {
-    void mapa.definirLugares({
+    mapa.definirLugares({
       lugares: lugares.map(({ lat, lon, raio_m }) => ({ lat, lon, raioM: raio_m })),
     });
   }, [lugares]);
 
-  const emHistorico = grupo?.aparelhos.find((aparelho) => aparelho.id === historicoDe);
+  // Escolher alguém aproxima o mapa dele. A posição entra só na hora da escolha:
+  // depois disso a câmera é de quem está olhando.
+  const posicaoDoEscolhido = useRef<{ lat: number; lon: number } | null>(null);
+  posicaoDoEscolhido.current = escolhido?.estado ?? null;
+  useEffect(() => {
+    const posicao = posicaoDoEscolhido.current;
+    if (selecionado && posicao) {
+      mapa.focar({ lat: posicao.lat, lon: posicao.lon, zoom: ZOOM_NA_PESSOA });
+    }
+  }, [selecionado]);
 
   const escolher = (aparelho: Aparelho) => {
+    setHistoricoDe(null);
+    setAberta(false);
     setSelecionado(aparelho.id);
-    if (aparelho.estado) void mapa.focar({ lat: aparelho.estado.lat, lon: aparelho.estado.lon });
   };
 
+  const verTodos = () => {
+    setSelecionado(null);
+    setHistoricoDe(null);
+    mapa.enquadrarTodos();
+  };
+
+  const irPara = (destino: Destino) => {
+    setMenu(false);
+    if (destino === 'grupo') return aoAbrirGrupo();
+    if (destino === 'diagnostico') return aoAbrirDiagnostico();
+    setSelecionado(null);
+    setHistoricoDe(null);
+    setCriandoLugar(false);
+    setAba(destino);
+    setAberta(true);
+  };
+
+  const alturaDaFolha = criandoLugar || emHistorico ? 'h-[62dvh]' : aberta ? 'h-[56dvh]' : 'h-auto';
+
   return (
-    <main className="flex h-dvh flex-col">
-      {/* Área transparente: o mapa nativo aparece por trás e recebe os toques daqui. */}
-      <div ref={area} className="relative min-h-0 flex-1">
-        {criandoLugar && (
-          // Mira no centro da área do mapa: é ali que o lugar novo será criado.
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-1/2 size-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-ink"
-          >
-            <span className="absolute top-1/2 left-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink" />
-          </span>
-        )}
+    <main className="relative h-dvh overflow-hidden">
+      <MapaGl
+        aparelhos={aparelhos}
+        selecionado={selecionado}
+        margemInferior={alturaDaFolhaPx}
+        aoEscolher={(id) => {
+          setHistoricoDe(null);
+          setAberta(false);
+          setSelecionado(id);
+        }}
+      />
+
+      {/* Flutuam sobre o mapa: menu de um lado, controles do mapa do outro. */}
+      <div className="pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top)+12px)] flex flex-col gap-3 px-4">
+        <div className="flex items-start justify-between">
+          <BotaoDoMapa rotulo="Abrir menu" aoTocar={() => setMenu(true)}>
+            <Menu size={22} aria-hidden="true" />
+          </BotaoDoMapa>
+
+          <div className="pointer-events-auto flex flex-col overflow-hidden rounded-2xl border border-hairline bg-bg shadow-lg">
+            <BotaoDeControle rotulo="Aproximar" aoTocar={() => mapa.aproximar()}>
+              <Plus size={22} aria-hidden="true" />
+            </BotaoDeControle>
+            <BotaoDeControle rotulo="Afastar" aoTocar={() => mapa.afastar()}>
+              <Minus size={22} aria-hidden="true" />
+            </BotaoDeControle>
+            <BotaoDeControle rotulo="Mostrar todos no mapa" aoTocar={verTodos}>
+              <Scan size={20} aria-hidden="true" />
+            </BotaoDeControle>
+          </div>
+        </div>
+        <div className="pointer-events-auto empty:hidden">
+          <EstadoDoServidor aoTentar={() => void atualizar()} />
+        </div>
       </div>
 
+      {criandoLugar && (
+        // Mira no centro da área visível do mapa: é ali que o lugar novo será criado.
+        <span
+          aria-hidden="true"
+          style={{ top: `calc((100% - ${alturaDaFolhaPx}px) / 2)` }}
+          className="pointer-events-none absolute left-1/2 size-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-ink"
+        >
+          <span className="absolute top-1/2 left-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink" />
+        </span>
+      )}
+
       <section
-        className={`flex ${criandoLugar ? 'h-[60dvh]' : 'h-[46dvh]'} flex-col rounded-t-2xl border-hairline border-t bg-bg pb-[env(safe-area-inset-bottom)]`}
+        ref={folha}
+        className={`absolute inset-x-0 bottom-0 z-10 flex ${alturaDaFolha} flex-col rounded-t-2xl border-hairline border-t bg-bg pb-[env(safe-area-inset-bottom)]`}
       >
-        <header className="flex min-h-14 items-center justify-between gap-3 px-5 pt-1">
-          <h1 className="truncate font-semibold text-ink text-title">{grupo?.nome ?? 'Grupo'}</h1>
-          <button
-            type="button"
-            onClick={aoAbrirGrupo}
-            className="-mr-3 min-h-12 shrink-0 px-3 text-body text-ink-soft active:opacity-70"
-          >
-            Grupo
-          </button>
-        </header>
-
-        <nav className="flex gap-1 overflow-x-auto px-2">
-          {abas.map(({ aba: qual, rotulo }) => (
-            <button
-              key={qual}
-              type="button"
-              aria-pressed={aba === qual}
-              onClick={() => {
-                setAba(qual);
-                setCriandoLugar(false);
-                setHistoricoDe(null);
-              }}
-              className="min-h-12 shrink-0 px-3 text-body text-ink-faint active:opacity-70 aria-pressed:text-ink"
-            >
-              {rotulo}
-            </button>
-          ))}
-        </nav>
-
-        <div className="min-h-0 flex-1 overflow-y-auto px-5">
-          {erro && (
-            <div className="pb-2">
-              <Aviso>{erro}</Aviso>
-            </div>
-          )}
-
-          {aba === 'percursos' && <FolhaDePercursos percursos={percursos} />}
-
-          {aba === 'lugares' && (
-            <FolhaDeLugares
-              lugares={lugares}
-              criando={criandoLugar}
-              aoMudarCriando={setCriandoLugar}
-              aoMudar={atualizar}
-            />
-          )}
-
-          {aba === 'aparelhos' && emHistorico && (
+        {emHistorico ? (
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-3">
             <FolhaDeHistorico aparelho={emHistorico} aoVoltar={() => setHistoricoDe(null)} />
-          )}
-
-          <ul
-            hidden={aba !== 'aparelhos' || emHistorico !== undefined}
-            className="divide-y divide-hairline border-hairline border-t"
-          >
-            {grupo?.aparelhos.map((aparelho) => (
-              <li key={aparelho.id} className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => escolher(aparelho)}
-                  aria-pressed={aparelho.id === selecionado}
-                  className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2 text-left active:opacity-70"
-                >
-                  <span
-                    className={`rounded-full ${aparelho.id === selecionado ? 'outline outline-2 outline-ink outline-offset-2' : ''}`}
-                  >
-                    <Avatar
-                      aparelhoId={aparelho.id}
-                      nome={aparelho.nome}
-                      fotoHash={aparelho.foto_hash}
-                    />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-body text-ink">
-                      {aparelho.nome}
-                      {aparelho.este && <span className="text-ink-faint"> · você</span>}
-                    </span>
-                    {/* Duas linhas: com a fonte do sistema aumentada o estado não cabe em uma. */}
-                    <span className="line-clamp-2 text-caption text-ink-soft">
-                      {descrever(aparelho.estado, agora)}
-                    </span>
-                  </span>
-                  {aparelho.estado?.bateria != null && (
-                    <span className="shrink-0 text-caption text-ink-soft tabular-nums">
-                      {aparelho.estado.bateria}%
-                    </span>
-                  )}
-                </button>
-                {aparelho.id === selecionado && aparelho.estado && (
-                  <button
-                    type="button"
-                    onClick={() => setHistoricoDe(aparelho.id)}
-                    className="min-h-12 shrink-0 rounded-lg border border-hairline px-3 text-body text-ink active:opacity-70"
-                  >
-                    Histórico
-                  </button>
+          </div>
+        ) : escolhido ? (
+          <div className="pt-4">
+            <CartaoDoAparelho
+              aparelho={escolhido}
+              agora={agora}
+              aoFechar={verTodos}
+              aoVerHistorico={() => setHistoricoDe(escolhido.id)}
+            />
+          </div>
+        ) : (
+          <>
+            <button
+              type="button"
+              aria-expanded={aberta}
+              onClick={() => {
+                setAberta(!aberta);
+                setCriandoLugar(false);
+              }}
+              className="flex min-h-12 items-center justify-between gap-3 px-5 text-left active:opacity-70"
+            >
+              <span className="min-w-0 truncate font-semibold text-body text-ink">
+                {grupo?.nome ?? 'Grupo'}
+              </span>
+              <span className="flex shrink-0 items-center gap-1 text-caption text-ink-soft">
+                {aberta ? 'Recolher' : 'Ver lista'}
+                {aberta ? (
+                  <ChevronDown size={18} aria-hidden="true" />
+                ) : (
+                  <ChevronUp size={18} aria-hidden="true" />
                 )}
-              </li>
-            ))}
-          </ul>
+              </span>
+            </button>
 
-          {!grupo && (
-            <p className="py-3 text-body text-ink-soft">Buscando os aparelhos do grupo.</p>
-          )}
-        </div>
+            {aberta ? (
+              <>
+                <nav className="flex gap-1 overflow-x-auto px-2">
+                  {abas.map(({ aba: qual, rotulo }) => (
+                    <button
+                      key={qual}
+                      type="button"
+                      aria-pressed={aba === qual}
+                      onClick={() => {
+                        setAba(qual);
+                        setCriandoLugar(false);
+                      }}
+                      className="min-h-12 shrink-0 border-transparent border-b-2 px-3 text-body text-ink-faint active:opacity-70 aria-pressed:border-ink aria-pressed:text-ink"
+                    >
+                      {rotulo}
+                    </button>
+                  ))}
+                </nav>
+
+                <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-1">
+                  {aba === 'percursos' && <FolhaDePercursos percursos={percursos} />}
+
+                  {aba === 'lugares' && (
+                    <FolhaDeLugares
+                      lugares={lugares}
+                      criando={criandoLugar}
+                      aoMudarCriando={setCriandoLugar}
+                      aoMudar={atualizar}
+                    />
+                  )}
+
+                  {aba === 'aparelhos' && (
+                    <ul className="divide-y divide-hairline">
+                      {aparelhos.map((aparelho) => (
+                        <li key={aparelho.id}>
+                          <button
+                            type="button"
+                            onClick={() => escolher(aparelho)}
+                            className="flex min-h-16 w-full items-center gap-3 py-2 text-left active:opacity-70"
+                          >
+                            <Avatar
+                              aparelhoId={aparelho.id}
+                              nome={aparelho.nome}
+                              fotoHash={aparelho.foto_hash}
+                            />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-body text-ink">
+                                {aparelho.nome}
+                                {aparelho.este && <span className="text-ink-faint"> · você</span>}
+                              </span>
+                              {/* Duas linhas: com a fonte do sistema aumentada o estado não cabe em uma. */}
+                              <span className="line-clamp-2 text-caption text-ink-soft tabular-nums">
+                                {descrever(aparelho.estado, agora)}
+                              </span>
+                            </span>
+                            {aparelho.estado?.bateria != null && (
+                              <span className="shrink-0 text-caption text-ink-soft tabular-nums">
+                                {aparelho.estado.bateria}%
+                              </span>
+                            )}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </>
+            ) : (
+              // Recolhida: um rosto por aparelho, com o essencial embaixo. Tocar aproxima o mapa dele.
+              <ul className="flex gap-1 overflow-x-auto px-3 pb-3">
+                {aparelhos.map((aparelho) => (
+                  <li key={aparelho.id} className="shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => escolher(aparelho)}
+                      className="flex w-[5.5rem] flex-col items-center gap-1 rounded-xl px-1 py-2 active:bg-surface"
+                    >
+                      <Avatar
+                        aparelhoId={aparelho.id}
+                        nome={aparelho.nome}
+                        fotoHash={aparelho.foto_hash}
+                        tamanho={52}
+                      />
+                      <span className="w-full truncate text-center text-caption text-ink">
+                        {aparelho.nome}
+                      </span>
+                      <span className="w-full truncate text-center text-caption text-ink-faint tabular-nums">
+                        {situacao(aparelho.estado, agora).titulo}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+                {!grupo && (
+                  <li className="px-2 py-3 text-body text-ink-soft">
+                    Buscando os aparelhos do grupo.
+                  </li>
+                )}
+              </ul>
+            )}
+          </>
+        )}
       </section>
+
+      {menu && (
+        <Gaveta
+          nomeDoGrupo={grupo?.nome ?? 'Grupo'}
+          aoEscolher={irPara}
+          aoFechar={() => setMenu(false)}
+        />
+      )}
     </main>
+  );
+}
+
+function BotaoDeControle({
+  rotulo,
+  aoTocar,
+  children,
+}: {
+  rotulo: string;
+  aoTocar: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={rotulo}
+      onClick={aoTocar}
+      className="flex size-12 items-center justify-center border-hairline border-b text-ink last:border-b-0 active:bg-surface"
+    >
+      {children}
+    </button>
+  );
+}
+
+function BotaoDoMapa({
+  rotulo,
+  aoTocar,
+  children,
+}: {
+  rotulo: string;
+  aoTocar: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={rotulo}
+      onClick={aoTocar}
+      className="pointer-events-auto flex size-12 items-center justify-center rounded-full border border-hairline bg-bg text-ink shadow-lg active:opacity-70"
+    >
+      {children}
+    </button>
   );
 }

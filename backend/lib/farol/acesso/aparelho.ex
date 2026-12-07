@@ -17,6 +17,7 @@ defmodule Farol.Acesso.Aparelho do
     field :ultima_velocidade_ms, :float
     field :ultimo_estado, :string
     field :ultima_bateria, :integer
+    field :estado_desde, :utc_datetime_usec
 
     belongs_to :grupo, Farol.Acesso.Grupo
     belongs_to :lugar, Farol.Lugares.Lugar
