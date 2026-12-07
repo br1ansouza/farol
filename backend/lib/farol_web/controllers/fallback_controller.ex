@@ -14,7 +14,6 @@ defmodule FarolWeb.FallbackController do
     conn
     |> put_status(status)
     |> put_resp_header("cache-control", "no-store")
-    |> put_view(json: FarolWeb.ErrorJSON)
-    |> render(:"#{Status.code(status)}")
+    |> json(FarolWeb.ErrorJSON.render("#{Status.code(status)}.json", %{}))
   end
 end
