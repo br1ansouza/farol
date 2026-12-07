@@ -4,6 +4,7 @@ import { Avatar } from '@/components/Avatar';
 import { Botao } from '@/components/Botao';
 import { Marca } from '@/components/Marca';
 import { Aviso, Secao } from '@/components/Tela';
+import { Atualizacao } from '@/features/atualizacao/Atualizacao';
 import { Perfil } from '@/features/perfil/Perfil';
 import { acesso, ForaDoGrupo, mensagemDe } from '@/lib/acesso';
 import {
@@ -241,6 +242,8 @@ export function Inicio({ aoVoltar, aoSairDoGrupo, aoGerarConvite, aoAbrirDiagnos
           ))
         )}
       </Secao>
+
+      <Atualizacao />
 
       <footer className="mt-auto flex items-center justify-between pt-4">
         <button
