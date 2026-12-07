@@ -6,7 +6,7 @@ import { pluginTailwindcss } from '@rsbuild/plugin-tailwindcss';
 
 const rootDir = dirname(fileURLToPath(import.meta.url));
 const WEB_PORT = Number(process.env.WEB_PORT ?? 5173);
-const API_URL = process.env.PUBLIC_API_URL ?? 'http://127.0.0.1:4000';
+const API_URL = process.env.PUBLIC_API_URL || 'http://127.0.0.1:4000';
 const isProd = process.env.NODE_ENV === 'production';
 
 // Só no pacote final: em desenvolvimento o recarregamento do Rsbuild usa
