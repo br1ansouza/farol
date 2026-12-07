@@ -21,8 +21,6 @@ config :farol, FarolWeb.Endpoint,
   secret_key_base: "ScoSqJIBUffGSUzKy9mKhlid0uMg5S/rwQkNcbbk/h6DV4aU49jA++WMc8A/fq4p",
   server: false
 
-config :farol, segredo_de_instalacao: "segredo-de-teste-com-pelo-menos-32-caracteres"
-
 config :farol, limpeza_automatica: false
 
 # Print only warnings and errors during test
@@ -34,3 +32,6 @@ config :phoenix, :plug_init_mode, :runtime
 # Sort query params output of verified routes for robust url comparisons
 config :phoenix,
   sort_verified_routes_query_params: true
+
+# Os testes criam grupos o tempo todo; a cota real é testada à parte.
+config :farol, grupos_por_dia: [por_origem: 100_000, no_servidor: 100_000]

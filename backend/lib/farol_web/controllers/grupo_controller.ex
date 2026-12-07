@@ -6,8 +6,8 @@ defmodule FarolWeb.GrupoController do
 
   action_fallback FarolWeb.FallbackController
 
-  def create(conn, %{"segredo" => segredo, "nome" => nome, "aparelho" => aparelho}) do
-    with {:ok, criado} <- Acesso.criar_grupo(segredo, nome, aparelho, conn.remote_ip) do
+  def create(conn, %{"nome" => nome, "aparelho" => aparelho}) do
+    with {:ok, criado} <- Acesso.criar_grupo(nome, aparelho, conn.remote_ip) do
       conn
       |> put_status(:created)
       |> put_resp_header("cache-control", "no-store")

@@ -21,7 +21,6 @@ defmodule FarolWeb.AcessoControllerTest do
     criado =
       conn
       |> post(~p"/api/grupos", %{
-        "segredo" => segredo(),
         "nome" => "Família",
         "aparelho" => aparelho
       })
@@ -46,16 +45,20 @@ defmodule FarolWeb.AcessoControllerTest do
     assert grupo["aceita_novos"]
   end
 
-  test "criar grupo sem o segredo responde 403", %{conn: conn} do
-    {_, aparelho} = aparelho_novo()
+  test "criar grupo além da cota do dia responde 429", %{conn: conn} do
+    Application.put_env(:farol, :grupos_por_dia, por_origem: 1, no_servidor: 100)
 
-    assert conn
-           |> post(~p"/api/grupos", %{
-             "segredo" => "errado",
-             "nome" => "X",
-             "aparelho" => aparelho
-           })
-           |> json_response(403)
+    on_exit(fn ->
+      Application.put_env(:farol, :grupos_por_dia, por_origem: 100_000, no_servidor: 100_000)
+    end)
+
+    criar = fn ->
+      {_, aparelho} = aparelho_novo()
+      post(conn, ~p"/api/grupos", %{"nome" => "X", "aparelho" => aparelho})
+    end
+
+    assert json_response(criar.(), 201)
+    assert json_response(criar.(), 429)
   end
 
   test "chave errada e grupo trancado respondem igual", %{conn: conn} do

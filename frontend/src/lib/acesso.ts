@@ -18,7 +18,6 @@ interface FarolAcessoPlugin {
   estado(): Promise<EstadoDoAcesso>;
   criarGrupo(opcoes: {
     urlDoServidor: string;
-    segredo: string;
     nomeDoGrupo: string;
     nomeDoAparelho: string;
   }): Promise<Entrada>;

@@ -117,7 +117,6 @@ function Criar({
   aoVoltar,
   aoEntrar,
 }: Pick<Props, 'nomeSugerido' | 'aoEntrar'> & { aoVoltar: () => void }) {
-  const [segredo, setSegredo] = useState('');
   const [grupo, setGrupo] = useState('');
   const [nome, setNome] = useState(nomeSugerido);
   const [erro, setErro] = useState<string | null>(null);
@@ -130,7 +129,6 @@ function Criar({
     try {
       const { chave } = await acesso.criarGrupo({
         urlDoServidor: SERVIDOR,
-        segredo: segredo.trim(),
         nomeDoGrupo: grupo.trim(),
         nomeDoAparelho: nome.trim(),
       });
@@ -162,14 +160,9 @@ function Criar({
           maxLength={80}
           required
         />
-        <Campo
-          rotulo="Segredo de instalação"
-          value={segredo}
-          onChange={(e) => setSegredo(e.target.value)}
-          type="password"
-          ajuda="Só quem publicou o Farol tem. Impede que qualquer pessoa crie grupos."
-          required
-        />
+        <p className="text-body text-ink-soft">
+          Ao criar, o Farol gera a chave deste grupo. É ela que você manda para quem vai entrar.
+        </p>
         <div className="mt-auto pt-4">
           <Botao type="submit" variante="principal" className="w-full" disabled={enviando}>
             {enviando ? 'Criando' : 'Criar grupo'}
