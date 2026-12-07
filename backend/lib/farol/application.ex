@@ -13,11 +13,14 @@ defmodule Farol.Application do
       {DNSCluster, query: Application.get_env(:farol, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Farol.PubSub},
       Farol.Acesso.Limite,
-      # Start a worker by calling: Farol.Worker.start_link(arg)
-      # {Farol.Worker, arg},
-      # Start to serve requests, typically the last entry
       FarolWeb.Endpoint
     ]
+
+    # Nos testes a limpeza é chamada à mão, dentro da transação de cada teste.
+    children =
+      if Application.get_env(:farol, :limpeza_automatica, true),
+        do: children ++ [Farol.Localizacao.Limpeza],
+        else: children
 
     # See https://elixir.hexdocs.pm/Supervisor.html
     # for other strategies and supported options

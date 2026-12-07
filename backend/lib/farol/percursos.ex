@@ -64,6 +64,16 @@ defmodule Farol.Percursos do
     )
   end
 
+  @doc "Percursos concluídos de um aparelho do mesmo grupo dentro de um intervalo."
+  def do_aparelho(%Aparelho{grupo_id: grupo_id}, aparelho_id, de, ate) do
+    Repo.all(
+      from p in Percurso,
+        where: p.grupo_id == ^grupo_id and p.aparelho_id == ^aparelho_id and not is_nil(p.fim_em),
+        where: p.inicio_em < ^ate and p.fim_em >= ^de,
+        order_by: p.inicio_em
+    )
+  end
+
   @doc "Traçado de um percurso do mesmo grupo, como lista de [lon, lat]. Outro grupo responde como inexistente."
   def tracado(%Aparelho{grupo_id: grupo_id}, id) do
     with {:ok, id} <- Ecto.UUID.cast(id),
