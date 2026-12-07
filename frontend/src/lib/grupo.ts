@@ -10,6 +10,7 @@ export interface EstadoDoAparelho {
   estado: EstadoDeMovimento;
   bateria: number | null;
   visto_em: string;
+  desde: string;
   lugar: string | null;
 }
 
