@@ -101,6 +101,7 @@ export function App() {
         servidor={estado.servidor}
         aoSairDoGrupo={aoSairDoGrupo}
         aoAbrirGrupo={() => setTela('grupo')}
+        aoAbrirDiagnostico={() => setTela('diagnostico')}
       />
     );
   }
