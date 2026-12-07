@@ -1,6 +1,7 @@
 defmodule FarolWeb.PerfilController do
   use FarolWeb, :controller
 
+  alias Farol.Localizacao.Estado
   alias Farol.Perfil
 
   action_fallback FarolWeb.FallbackController
@@ -12,6 +13,13 @@ defmodule FarolWeb.PerfilController do
   end
 
   def renomear(_conn, _params), do: {:error, :invalido}
+
+  def compartilhamento(conn, %{"ativo" => ativo}) when is_boolean(ativo) do
+    :ok = Estado.pausar(conn.assigns.aparelho, not ativo)
+    json(conn, %{pausado: not ativo})
+  end
+
+  def compartilhamento(_conn, _params), do: {:error, :invalido}
 
   def trocar_foto(conn, %{"foto" => base64}) when is_binary(base64) do
     with {:ok, bytes} <- decodificar(base64),
