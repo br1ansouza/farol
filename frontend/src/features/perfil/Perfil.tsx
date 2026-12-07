@@ -1,6 +1,7 @@
 import { type ChangeEvent, type FormEvent, useRef, useState } from 'react';
 
 import { Avatar } from '@/components/Avatar';
+import { useAvisar } from '@/components/Avisos';
 import { Botao } from '@/components/Botao';
 import { Campo } from '@/components/Campo';
 import { Aviso, Tela } from '@/components/Tela';
@@ -19,6 +20,7 @@ export function Perfil({ aparelho, aoVoltar, aoMudar }: Props) {
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const seletor = useRef<HTMLInputElement>(null);
+  const avisar = useAvisar();
 
   const executar = async (acao: () => Promise<unknown>) => {
     setErro(null);
@@ -36,12 +38,20 @@ export function Perfil({ aparelho, aoVoltar, aoMudar }: Props) {
   const aoEscolher = (evento: ChangeEvent<HTMLInputElement>) => {
     const arquivo = evento.target.files?.[0];
     evento.target.value = '';
-    if (arquivo) void executar(async () => enviarFoto(await prepararFoto(arquivo)));
+    if (arquivo) {
+      void executar(async () => {
+        await enviarFoto(await prepararFoto(arquivo));
+        avisar('Foto atualizada');
+      });
+    }
   };
 
   const salvarNome = (evento: FormEvent) => {
     evento.preventDefault();
-    void executar(() => renomear(nome.trim()));
+    void executar(async () => {
+      await renomear(nome.trim());
+      avisar('Nome salvo');
+    });
   };
 
   return (

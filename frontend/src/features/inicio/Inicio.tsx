@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { Avatar } from '@/components/Avatar';
+import { useAvisar } from '@/components/Avisos';
 import { Botao } from '@/components/Botao';
 import { Marca } from '@/components/Marca';
 import { Aviso, Secao } from '@/components/Tela';
@@ -58,6 +59,7 @@ export function Inicio({ aoVoltar, aoSairDoGrupo, aoGerarConvite, aoAbrirDiagnos
   const [confirmando, setConfirmando] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [editandoPerfil, setEditandoPerfil] = useState(false);
+  const avisar = useAvisar();
 
   const tratar = useCallback(
     (falha: unknown) => {
@@ -110,6 +112,7 @@ export function Inicio({ aoVoltar, aoSairDoGrupo, aoGerarConvite, aoAbrirDiagnos
     executar(async () => {
       for (const qual of permissoesNaOrdem) await localizacao.pedirPermissao({ qual });
       await localizacao.ativar();
+      avisar('Compartilhando a localização');
     });
 
   const sair = () =>
@@ -209,11 +212,27 @@ export function Inicio({ aoVoltar, aoSairDoGrupo, aoGerarConvite, aoAbrirDiagnos
               Gerar convite
             </Botao>
             {grupo.aceita_novos ? (
-              <Botao disabled={ocupado} onClick={() => executar(trancar)}>
+              <Botao
+                disabled={ocupado}
+                onClick={() =>
+                  executar(async () => {
+                    await trancar();
+                    avisar('Grupo trancado');
+                  })
+                }
+              >
                 Trancar
               </Botao>
             ) : (
-              <Botao disabled={ocupado} onClick={() => executar(destrancar)}>
+              <Botao
+                disabled={ocupado}
+                onClick={() =>
+                  executar(async () => {
+                    await destrancar();
+                    avisar('Grupo aceitando aparelhos por 24 horas');
+                  })
+                }
+              >
                 Destrancar
               </Botao>
             )}

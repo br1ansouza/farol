@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from 'react';
 
+import { useAvisar } from '@/components/Avisos';
 import { Botao } from '@/components/Botao';
 import { Campo } from '@/components/Campo';
 import { mensagemDe } from '@/lib/acesso';
@@ -22,6 +23,7 @@ export function FolhaDeLugares({ lugares, criando, aoMudarCriando, aoMudar }: Pr
   const [confirmando, setConfirmando] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const avisar = useAvisar();
 
   const executar = async (acao: () => Promise<unknown>) => {
     setErro(null);
@@ -41,8 +43,9 @@ export function FolhaDeLugares({ lugares, criando, aoMudarCriando, aoMudar }: Pr
     evento.preventDefault();
     void executar(async () => {
       // O lugar fica onde a mira do mapa está apontando.
-      const { lat, lon } = await mapa.centro();
+      const { lat, lon } = mapa.centro();
       await criarLugar({ nome: nome.trim(), lat, lon, raio_m: raio });
+      avisar(`${nome.trim()} criado`);
       setNome('');
       aoMudarCriando(false);
     });
@@ -118,7 +121,12 @@ export function FolhaDeLugares({ lugares, criando, aoMudarCriando, aoMudar }: Pr
                 <Botao
                   variante="principal"
                   disabled={ocupado}
-                  onClick={() => executar(() => removerLugar(lugar.id))}
+                  onClick={() =>
+                    executar(async () => {
+                      await removerLugar(lugar.id);
+                      avisar(`${lugar.nome} removido`);
+                    })
+                  }
                 >
                   Confirmar
                 </Botao>
