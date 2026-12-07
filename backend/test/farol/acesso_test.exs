@@ -216,8 +216,18 @@ defmodule Farol.AcessoTest do
   describe "Nome.limpar/1" do
     test "aceita emoji e conta grafemas" do
       assert {:ok, "Brian 👨‍👩‍👧 / tablet"} = Nome.limpar("  Brian 👨‍👩‍👧 /  tablet ")
-      assert {:ok, _} = Nome.limpar(String.duplicate("👨‍👩‍👧", 40))
+      assert {:ok, _} = Nome.limpar(String.duplicate("😀", 40))
+      # Quarenta emojis compostos passam de 700 bytes: cabem em grafemas, não no teto de bytes.
+      assert :error = Nome.limpar(String.duplicate("👨‍👩‍👧", 40))
       assert :error = Nome.limpar(String.duplicate("a", 41))
+    end
+
+    test "recusa nome com poucas letras e muitas marcas empilhadas" do
+      empilhado = String.duplicate("a" <> String.duplicate("\u0301", 50), 40)
+      assert String.length(empilhado) == 40
+
+      assert :error = Nome.limpar(empilhado)
+      assert :error = Nome.limpar(String.duplicate("a", 5_000))
     end
 
     test "remove controle e direção de texto, recusa vazio" do
