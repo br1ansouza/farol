@@ -11,6 +11,7 @@ defmodule FarolWeb.AparelhoSocket do
   @validade_do_token_s 60
 
   channel "grupo:*", FarolWeb.GrupoChannel
+  channel "caixa:*", FarolWeb.CaixaChannel
 
   def token_para(%Aparelho{id: id}),
     do: Phoenix.Token.sign(FarolWeb.Endpoint, "socket do aparelho", id)

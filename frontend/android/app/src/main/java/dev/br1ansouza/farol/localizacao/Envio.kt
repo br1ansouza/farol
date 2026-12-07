@@ -5,6 +5,7 @@ import androidx.work.Worker
 import androidx.work.WorkerParameters
 import dev.br1ansouza.farol.acesso.Api
 import dev.br1ansouza.farol.acesso.Sessao
+import dev.br1ansouza.farol.recados.Recados
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
@@ -38,6 +39,8 @@ class Envio(context: Context, parametros: WorkerParameters) : Worker(context, pa
                 HttpURLConnection.HTTP_OK -> {
                     fila.remover(lote.map { it.id })
                     armazem.contar(Contador.POSICOES_ENVIADAS, lote.size)
+                    // Já que a conexão está aberta, aproveita para buscar recados.
+                    Recados.conferir(applicationContext)
                 }
                 // Servidor fora ou sobrecarregado: tenta de novo depois, com recuo.
                 in 500..599, 429 -> {

@@ -49,6 +49,8 @@ defmodule FarolWeb.Router do
     get "/aparelhos/:id/historico", HistoricoController, :show
     get "/percursos", PercursoController, :index
     get "/percursos/:id/tracado", PercursoController, :tracado
+    post "/mensagens", MensagemController, :create
+    get "/mensagens/pendentes", MensagemController, :pendentes
     post "/socket", SocketController, :create
     get "/eventos", EventoController, :index
     post "/posicoes", PosicaoController, :create

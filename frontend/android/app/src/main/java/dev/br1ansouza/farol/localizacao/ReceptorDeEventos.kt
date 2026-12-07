@@ -8,6 +8,7 @@ import com.google.android.gms.location.DetectedActivity
 import com.google.android.gms.location.Geofence
 import com.google.android.gms.location.GeofencingEvent
 import com.google.android.gms.location.LocationResult
+import dev.br1ansouza.farol.recados.Recados
 
 /** Traduz o que o Android entrega em eventos da máquina de estados. */
 class ReceptorDeEventos : BroadcastReceiver() {
@@ -16,8 +17,10 @@ class ReceptorDeEventos : BroadcastReceiver() {
         val pendente = goAsync()
 
         when (intent.action) {
-            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED ->
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                if (Armazem(context).membro) Recados.agendar(context)
                 Motor.rearmar(context) { pendente.finish() }
+            }
 
             else -> Motor.receber(context, eventosDe(intent)) { pendente.finish() }
         }

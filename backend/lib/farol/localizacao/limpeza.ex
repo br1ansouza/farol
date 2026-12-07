@@ -11,6 +11,7 @@ defmodule Farol.Localizacao.Limpeza do
 
   alias Farol.Acesso.{Aparelho, Evento}
   alias Farol.Localizacao.Posicao
+  alias Farol.Mensagens
   alias Farol.Percursos.Percurso
   alias Farol.Repo
 
@@ -51,7 +52,13 @@ defmodule Farol.Localizacao.Limpeza do
         ]
       )
 
-    %{posicoes: posicoes, percursos: percursos, eventos: eventos, estados: estados}
+    %{
+      posicoes: posicoes,
+      percursos: percursos,
+      eventos: eventos,
+      estados: estados,
+      mensagens: Mensagens.limpar_antigas(agora)
+    }
   end
 
   @doc "Tamanho em disco das tabelas que crescem com o uso, em bytes."

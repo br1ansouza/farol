@@ -1,4 +1,4 @@
-import { BatteryMedium, History, X } from 'lucide-react';
+import { BatteryMedium, History, MessageCircle, X } from 'lucide-react';
 
 import { Avatar } from '@/components/Avatar';
 import { haQuanto, situacao } from '@/lib/estado';
@@ -9,10 +9,17 @@ interface Props {
   agora: number;
   aoFechar: () => void;
   aoVerHistorico: () => void;
+  aoMandarRecado: () => void;
 }
 
 /** Quem foi tocado no mapa: a velocidade se está em movimento, ou onde está e há quanto tempo. */
-export function CartaoDoAparelho({ aparelho, agora, aoFechar, aoVerHistorico }: Props) {
+export function CartaoDoAparelho({
+  aparelho,
+  agora,
+  aoFechar,
+  aoVerHistorico,
+  aoMandarRecado,
+}: Props) {
   const { titulo, detalhe } = situacao(aparelho.estado, agora, aparelho.pausado);
   const estado = aparelho.estado;
 
@@ -44,26 +51,39 @@ export function CartaoDoAparelho({ aparelho, agora, aoFechar, aoVerHistorico }: 
       </div>
 
       {estado && (
-        <div className="flex items-center justify-between gap-4 border-hairline border-t pt-3">
-          <p className="flex items-center gap-4 text-caption text-ink-soft tabular-nums">
-            {estado.bateria !== null && (
-              <span className="flex items-center gap-1.5">
-                <BatteryMedium size={18} aria-hidden="true" />
-                {estado.bateria}%
-              </span>
-            )}
-            <span>Atualizado {haQuanto(estado.visto_em, agora)}</span>
-          </p>
+        <p className="flex items-center gap-4 border-hairline border-t pt-3 text-caption text-ink-soft tabular-nums">
+          {estado.bateria !== null && (
+            <span className="flex items-center gap-1.5">
+              <BatteryMedium size={18} aria-hidden="true" />
+              {estado.bateria}%
+            </span>
+          )}
+          <span>Atualizado {haQuanto(estado.visto_em, agora)}</span>
+        </p>
+      )}
+
+      <div className="grid grid-cols-2 gap-2">
+        {!aparelho.este && (
+          <button
+            type="button"
+            onClick={aoMandarRecado}
+            className="flex min-h-12 items-center justify-center gap-2 rounded-lg bg-ink px-4 font-medium text-bg text-body active:opacity-70"
+          >
+            <MessageCircle size={18} aria-hidden="true" />
+            Recado
+          </button>
+        )}
+        {estado && (
           <button
             type="button"
             onClick={aoVerHistorico}
-            className="flex min-h-12 shrink-0 items-center gap-2 rounded-lg border border-hairline px-4 font-medium text-body text-ink active:opacity-70"
+            className={`flex min-h-12 items-center justify-center gap-2 rounded-lg border border-hairline px-4 font-medium text-body text-ink active:opacity-70 ${aparelho.este ? 'col-span-2' : ''}`}
           >
             <History size={18} aria-hidden="true" />
             Histórico
           </button>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

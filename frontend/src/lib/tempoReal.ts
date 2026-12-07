@@ -8,6 +8,7 @@ interface Ouvintes {
   aoPausar: (id: string, pausado: boolean) => void;
   aoSairAparelho: (id: string) => void;
   aoTerminarPercurso: () => void;
+  aoChegarRecado: () => void;
 }
 
 const RECONEXAO_MS = [1000, 3000, 8000, 20000];
@@ -39,9 +40,12 @@ export function acompanharGrupo(servidor: string, ouvintes: Ouvintes): () => voi
     desligar();
     if (encerrado || document.visibilityState !== 'visible') return;
 
-    let credencial: { token: string; topico: string };
+    let credencial: { token: string; topico: string; caixa: string };
     try {
-      credencial = await api<{ token: string; topico: string }>('POST', '/api/socket');
+      credencial = await api<{ token: string; topico: string; caixa: string }>(
+        'POST',
+        '/api/socket',
+      );
     } catch {
       reagendar();
       return;
@@ -70,9 +74,14 @@ export function acompanharGrupo(servidor: string, ouvintes: Ouvintes): () => voi
     canal.on('aparelho_saiu', ({ id }: { id: string }) => ouvintes.aoSairAparelho(id));
     canal.on('percurso', () => ouvintes.aoTerminarPercurso());
 
+    // A caixa só avisa que chegou recado; o texto vem por requisição assinada.
+    const caixa = novo.channel(credencial.caixa);
+    caixa.on('mensagem', () => ouvintes.aoChegarRecado());
+
     socket = novo;
     novo.connect();
     canal.join();
+    caixa.join();
   };
 
   const aoMudarVisibilidade = () => {

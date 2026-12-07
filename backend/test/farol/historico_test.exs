@@ -69,7 +69,7 @@ defmodule Farol.HistoricoTest do
     assert length(Percursos.listar(aparelho)) == 1
     assert [_] = Acesso.eventos(aparelho)
 
-    assert %{posicoes: 0, percursos: 0, eventos: 0} = Limpeza.executar(depois)
+    assert %{posicoes: 0, percursos: 0, eventos: 0, mensagens: 0} = Limpeza.executar(depois)
   end
 
   test "aparelho que parou de enviar perde a última coordenada guardada" do

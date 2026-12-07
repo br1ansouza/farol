@@ -47,6 +47,20 @@ defmodule FarolWeb.GrupoChannelTest do
     assert :error = connect(AparelhoSocket, %{"token" => token})
   end
 
+  test "cada aparelho só entra na própria caixa de recados e é avisado quando chega um" do
+    %{aparelho: de, chave: chave} = grupo_fixture()
+    %{aparelho: para} = entrar_fixture(chave)
+    {:ok, socket} = conectar(para)
+
+    assert {:error, _} = subscribe_and_join(socket, "caixa:#{de.id}")
+    assert {:ok, _, _} = subscribe_and_join(socket, "caixa:#{para.id}")
+
+    {:ok, _} = Farol.Mensagens.enviar(de, para.id, "oi 👋")
+    # O aviso não carrega o texto: o conteúdo só sai em requisição assinada.
+    assert_push "mensagem", aviso
+    assert aviso == %{}
+  end
+
   test "aparelho só entra no tópico do próprio grupo" do
     %{aparelho: de_a} = grupo_fixture("A")
     %{aparelho: de_b} = grupo_fixture("B")
