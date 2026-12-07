@@ -1,31 +1,38 @@
 @import "tailwindcss";
 
-/* Tema escuro é o padrão (DESIGN.md): preto puro no fundo, cinzas, branco como destaque. */
+/*
+ * Tema escuro é o padrão. Grafite em vez de preto puro: os tons vêm da escala
+ * "slate" escura do Radix Colors, um cinza levemente frio que deixa ver a
+ * diferença entre fundo, superfície e borda.
+ */
 :root {
   color-scheme: dark light;
 
-  --bg: #000000;
-  --surface: #141414;
-  --hairline: #2e2e2e;
-  --ink: #ffffff;
-  --ink-soft: #b5b5b5;
-  --ink-faint: #8a8a8a;
+  --bg: #18191b;
+  --surface: #212225;
+  --raised: #272a2d;
+  --hairline: #363a3f;
+  --ink: #edeef0;
+  --ink-soft: #b0b4ba;
+  --ink-faint: #8b9099;
 }
 
 @media (prefers-color-scheme: light) {
   :root {
     --bg: #ffffff;
-    --surface: #f5f5f5;
-    --hairline: #e5e5e5;
-    --ink: #000000;
-    --ink-soft: #525252;
-    --ink-faint: #6b6b6b;
+    --surface: #f5f5f6;
+    --raised: #ebecee;
+    --hairline: #dfe1e4;
+    --ink: #1c2024;
+    --ink-soft: #50555c;
+    --ink-faint: #6a7078;
   }
 }
 
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
+  --color-raised: var(--raised);
   --color-hairline: var(--hairline);
   --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);

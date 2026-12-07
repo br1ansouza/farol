@@ -59,7 +59,7 @@ export default defineConfig({
     meta: {
       viewport: 'width=device-width, initial-scale=1, viewport-fit=cover',
       'color-scheme': 'dark light',
-      'theme-color': '#000000',
+      'theme-color': '#18191b',
       referrer: 'no-referrer',
     },
     tags: isProd
