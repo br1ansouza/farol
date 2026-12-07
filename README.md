@@ -19,7 +19,7 @@ Não está na Play Store e não tem cadastro aberto. O APK sai do GitHub e o ser
 - Histórico por dia, até dez dias. Depois disso o servidor apaga.
 - Nome e foto por aparelho. Atualização pelo próprio app.
 
-Não tem anúncio, analytics, push nem pop-up. A única notificação é a do Android enquanto um percurso está sendo registrado, porque o sistema exige.
+Não tem anúncio, analytics nem serviço de push de terceiros. As notificações são três: o recado de alguém do grupo, que chega em segundos mesmo com a tela bloqueada; a do percurso em andamento, que o Android exige; e uma fixa e discreta, que mantém aberta a conexão por onde o recado chega. Essa conexão custa um pouco de bateria: é o preço de não depender do push do Google.
 
 ## Como funciona
 
@@ -54,7 +54,7 @@ MapLibre GL JS, todo em TypeScript, como no TrackRide. Cada aparelho é um marca
 
 ### Acesso
 
-Não tem e-mail, senha nem VPN. Entra no grupo quem tem a **chave do grupo**, que eu mando pelo WhatsApp como um link `farol://`.
+Não tem e-mail, senha nem VPN. Entra no grupo quem tem a **chave do grupo**, que eu mando pelo WhatsApp como um link comum (`https://servidor/entrar#chave`). Com o app instalado, o link abre a tela de entrada; sem o app, leva para o download no GitHub. A chave vai depois do `#`, que o navegador não envia: o servidor não a recebe.
 
 Como essa mensagem fica guardada no WhatsApp de todo mundo, a chave sozinha não basta pra sempre: o grupo tranca sozinho 24 horas depois, quem entra aparece pra todos, e dá pra trocar a chave ou remover um aparelho a qualquer momento. O servidor guarda só o hash da chave.
 

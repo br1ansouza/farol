@@ -10,6 +10,8 @@ defmodule Farol.AcessoTest do
 
   setup do
     Limite.zerar()
+    # A cota gasta aqui não pode sobrar para o módulo de teste que roda em seguida.
+    on_exit(&Limite.zerar/0)
     :ok
   end
 

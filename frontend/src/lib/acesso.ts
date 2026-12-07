@@ -1,5 +1,7 @@
 import { Capacitor, type PluginListenerHandle, registerPlugin } from '@capacitor/core';
 
+import { SERVIDOR } from './config';
+import type { Recado } from './grupo';
 import { acompanhar } from './servidor';
 
 export interface EstadoDoAcesso {
@@ -39,9 +41,18 @@ interface FarolAcessoPlugin {
   sair(): Promise<void>;
   compartilhar(opcoes: { texto: string }): Promise<void>;
   desbloquear(): Promise<{ liberado: boolean; semBloqueio: boolean }>;
+  /**
+   * Busca os recados pendentes em código nativo. Cada um vira notificação do
+   * Android e chega aqui pelo evento `recados`, uma vez só.
+   */
+  conferirRecados(): Promise<void>;
   addListener(
     evento: 'conviteAberto',
     aoReceber: (dados: { link: string }) => void,
+  ): Promise<PluginListenerHandle>;
+  addListener(
+    evento: 'recados',
+    aoReceber: (dados: { mensagens: Recado[] }) => void,
   ): Promise<PluginListenerHandle>;
 }
 
@@ -93,10 +104,19 @@ export async function api<T>(
   return (resposta.corpo ? JSON.parse(resposta.corpo) : undefined) as T;
 }
 
-export function montarConvite(chave: string): string {
-  // A chave vai no fragmento: não aparece em log de quem processar o endereço.
-  return `farol://entrar#${chave}`;
+/**
+ * O convite é um endereço comum, que vira link em qualquer conversa. Com o app
+ * instalado ele abre a tela de entrada; sem o app, a página leva ao download.
+ */
+export function montarConvite(chave: string, servidor: string = SERVIDOR): string {
+  // A chave vai no fragmento: o navegador não a envia e ela não aparece em log.
+  return `${servidor}/entrar#${chave}`;
 }
+
+const CHAVE = /^[A-Za-z0-9_-]{43}$/;
+// O link do convite, o formato antigo (farol://entrar#chave) e o que a página do
+// convite repassa ao app (farol://entrar?c=chave).
+const LINK = /(?:farol:\/\/entrar|https?:\/\/[^\s/]+\/entrar)\S*/;
 
 /**
  * Tira a chave do grupo de um convite colado ou aberto por link. Aceita a chave
@@ -105,8 +125,9 @@ export function montarConvite(chave: string): string {
  */
 export function lerConvite(texto: string): string | null {
   const limpo = texto.trim();
-  const chave = limpo.includes('farol://entrar')
-    ? ((limpo.slice(limpo.indexOf('farol://entrar')).split(/\s/)[0] ?? '').split('#')[1] ?? '')
-    : limpo;
-  return /^[A-Za-z0-9_-]{43}$/.test(chave) ? chave : null;
+  const link = limpo.match(LINK)?.[0];
+  if (!link) return CHAVE.test(limpo) ? limpo : null;
+
+  const chave = link.split('#')[1] ?? link.match(/[?&]c=([A-Za-z0-9_-]+)/)?.[1] ?? '';
+  return CHAVE.test(chave) ? chave : null;
 }
