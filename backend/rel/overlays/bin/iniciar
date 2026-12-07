@@ -1,0 +1,8 @@
+#!/bin/sh
+# Comando padrão da imagem: aplica as migrações pendentes e sobe o servidor.
+# Fica em um arquivo só porque o Render executa o comando sem shell: "a && b" não funciona lá.
+set -eu
+
+cd -P -- "$(dirname -- "$0")"
+./farol eval Farol.Release.migrate
+PHX_SERVER=true exec ./farol start
