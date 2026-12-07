@@ -23,26 +23,35 @@ defmodule Farol.Acesso do
   @janela_s 15 * 60
 
   @tolerancia_do_relogio_s 120
+  @janela_de_criacao_s 86_400
 
   def maximo_de_aparelhos, do: @maximo_de_aparelhos
 
   @doc """
-  Cria um grupo e o primeiro aparelho. Exige o segredo de instalação, para que
-  ninguém na internet crie grupos neste servidor. Devolve a chave do grupo uma
-  única vez.
+  Cria um grupo e o primeiro aparelho. Qualquer aparelho com o app cria um
+  grupo; o que segura o abuso é o limite por origem e o teto do servidor
+  inteiro, por dia. Devolve a chave do grupo uma única vez.
   """
-  def criar_grupo(segredo, nome_do_grupo, atributos_do_aparelho, ip) do
-    with :ok <- limitar({:criar, origem(ip)}, @tentativas_por_ip),
-         :ok <- sem_excesso_de_falhas(:criar_global),
-         :ok <- conferir_segredo(segredo),
-         {:ok, nome_do_grupo} <- nome(nome_do_grupo),
-         {:ok, nome, chave_publica} <- dados_do_aparelho(atributos_do_aparelho) do
+  def criar_grupo(nome_do_grupo, atributos_do_aparelho, ip) do
+    with {:ok, nome_do_grupo} <- nome(nome_do_grupo),
+         {:ok, nome, chave_publica} <- dados_do_aparelho(atributos_do_aparelho),
+         :ok <- limitar_criacao(ip) do
       chave = nova_chave()
 
       Repo.transaction(fn ->
         criar_grupo_e_aparelho(nome_do_grupo, nome, chave_publica, chave)
       end)
     end
+  end
+
+  # Só pedido bem formado gasta a cota: erro de digitação não tranca ninguém.
+  defp limitar_criacao(ip) do
+    limites = Application.fetch_env!(:farol, :grupos_por_dia)
+
+    if Limite.permitir?({:criar, origem(ip)}, limites[:por_origem], @janela_de_criacao_s) and
+         Limite.permitir?(:criar_global, limites[:no_servidor], @janela_de_criacao_s),
+       do: :ok,
+       else: {:error, :muitas_tentativas}
   end
 
   defp criar_grupo_e_aparelho(nome_do_grupo, nome, chave_publica, chave) do
@@ -267,18 +276,6 @@ defmodule Farol.Acesso do
     case Nome.limpar(texto) do
       {:ok, limpo} -> {:ok, limpo}
       :error -> {:error, :invalido}
-    end
-  end
-
-  defp conferir_segredo(recebido) do
-    esperado = Application.get_env(:farol, :segredo_de_instalacao)
-
-    if is_binary(esperado) and byte_size(esperado) >= 32 and is_binary(recebido) and
-         Plug.Crypto.secure_compare(recebido, esperado) do
-      :ok
-    else
-      Limite.registrar(:criar_global, @janela_s)
-      {:error, :recusado}
     end
   end
 

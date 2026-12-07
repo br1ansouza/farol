@@ -8,10 +8,6 @@ defmodule Farol.AcessoFixtures do
   alias Farol.Acesso
   alias Farol.Acesso.Assinatura
 
-  @segredo "segredo-de-teste-com-pelo-menos-32-caracteres"
-
-  def segredo, do: @segredo
-
   def nova_chave_de_aparelho do
     privada = :public_key.generate_key({:namedCurve, :secp256r1})
     {:ECPrivateKey, _, _, parametros, ponto, _} = privada
@@ -30,7 +26,6 @@ defmodule Farol.AcessoFixtures do
 
     {:ok, %{grupo: grupo, aparelho: aparelho, chave: chave}} =
       Acesso.criar_grupo(
-        @segredo,
         nome,
         %{"nome" => "Primeiro", "chave_publica" => publica},
         ip()

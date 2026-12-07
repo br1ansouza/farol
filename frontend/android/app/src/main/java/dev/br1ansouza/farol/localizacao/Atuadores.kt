@@ -171,6 +171,9 @@ object Atuadores {
         Coleta.BATIMENTO -> TimeUnit.MINUTES.toSeconds(15)
     }
 
+    /** Sobe a fila já, sem esperar o próximo lote. */
+    fun enviarAgora(context: Context) = agendarEnvio(context, 0, substituir = true)
+
     private fun agendarEnvio(context: Context, atrasoS: Long, substituir: Boolean) {
         // Em percurso chega uma posição a cada poucos segundos; com um envio já marcado
         // para antes, não há por que acordar o agendador de novo.

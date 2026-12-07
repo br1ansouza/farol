@@ -27,9 +27,6 @@ services:
         value: "10"
       - key: SECRET_KEY_BASE
         generateValue: true
-      # Exigido para criar um grupo. Copie do painel do Render para o app, uma vez.
-      - key: SEGREDO_DE_INSTALACAO
-        generateValue: true
       # Preenchidos à mão no painel: nunca no repositório.
       - key: DATABASE_URL
         sync: false

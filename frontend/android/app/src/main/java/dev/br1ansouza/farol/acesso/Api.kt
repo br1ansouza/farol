@@ -84,7 +84,7 @@ object Api {
         }
     }
 
-    /** Só para criar grupo e entrar: quem ainda não tem credencial apresenta segredo ou chave no corpo. */
+    /** Só para criar grupo e entrar: quem ainda não tem credencial; para entrar, a chave do grupo vai no corpo. */
     fun aberta(servidor: String, caminho: String, corpo: String): Resposta =
         enviar(servidor, "POST", caminho, corpo, emptyMap())
 

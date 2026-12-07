@@ -16,10 +16,10 @@ defmodule Farol.AcessoTest do
     %{"nome" => nome, "chave_publica" => publica}
   end
 
-  describe "criar_grupo/4" do
+  describe "criar_grupo/3" do
     test "cria o grupo, o primeiro aparelho e devolve a chave uma vez" do
       assert {:ok, %{grupo: grupo, aparelho: aparelho, chave: chave}} =
-               Acesso.criar_grupo(segredo(), "Família 🏠", aparelho_novo("Moto do Brian"), ip())
+               Acesso.criar_grupo("Família 🏠", aparelho_novo("Moto do Brian"), ip())
 
       assert grupo.nome == "Família 🏠"
       assert aparelho.nome == "Moto do Brian"
@@ -29,40 +29,41 @@ defmodule Farol.AcessoTest do
       assert [%{tipo: "grupo_criado"}] = Acesso.eventos(aparelho)
     end
 
-    test "recusa sem o segredo de instalação" do
-      assert {:error, :recusado} =
-               Acesso.criar_grupo(
-                 "segredo-errado-com-pelo-menos-32-caracteres",
-                 "X",
-                 aparelho_novo(),
-                 ip()
-               )
+    test "cota por dia: por origem e no servidor inteiro" do
+      padrao = Application.fetch_env!(:farol, :grupos_por_dia)
+      on_exit(fn -> Application.put_env(:farol, :grupos_por_dia, padrao) end)
+      Application.put_env(:farol, :grupos_por_dia, por_origem: 2, no_servidor: 3)
 
-      assert {:error, :recusado} = Acesso.criar_grupo(nil, "X", aparelho_novo(), ip())
-      assert Repo.aggregate(Grupo, :count) == 0
-    end
+      casa = {10, 0, 0, 1}
+      assert {:ok, _} = Acesso.criar_grupo("A", aparelho_novo(), casa)
+      assert {:ok, _} = Acesso.criar_grupo("B", aparelho_novo(), casa)
+      assert {:error, :muitas_tentativas} = Acesso.criar_grupo("C", aparelho_novo(), casa)
 
-    test "limita tentativas por ip" do
-      origem = ip()
-      for _ <- 1..10, do: Acesso.criar_grupo("errado", "X", aparelho_novo(), origem)
+      # Pedido mal formado não gasta cota.
+      assert {:error, :invalido} = Acesso.criar_grupo("", aparelho_novo(), {10, 0, 0, 2})
+
+      # Outra origem ainda cria, até o teto do servidor.
+      assert {:ok, _} = Acesso.criar_grupo("D", aparelho_novo(), {10, 0, 0, 2})
 
       assert {:error, :muitas_tentativas} =
-               Acesso.criar_grupo(segredo(), "X", aparelho_novo(), origem)
+               Acesso.criar_grupo("E", aparelho_novo(), {10, 0, 0, 3})
+
+      assert Repo.aggregate(Grupo, :count) == 3
     end
 
     test "chave pública já usada em outro grupo é recusada sem criar o grupo" do
       {_privada, publica} = nova_chave_de_aparelho()
       repetido = %{"nome" => "X", "chave_publica" => publica}
-      {:ok, _} = Acesso.criar_grupo(segredo(), "Primeiro", repetido, ip())
+      {:ok, _} = Acesso.criar_grupo("Primeiro", repetido, ip())
 
-      assert {:error, :invalido} = Acesso.criar_grupo(segredo(), "Segundo", repetido, ip())
+      assert {:error, :invalido} = Acesso.criar_grupo("Segundo", repetido, ip())
       assert Repo.aggregate(Grupo, :count) == 1
     end
 
     test "recusa chave pública que não é P-256" do
       invalido = %{"nome" => "X", "chave_publica" => Base.encode64(:crypto.strong_rand_bytes(91))}
 
-      assert {:error, :invalido} = Acesso.criar_grupo(segredo(), "X", invalido, ip())
+      assert {:error, :invalido} = Acesso.criar_grupo("X", invalido, ip())
     end
   end
 

@@ -6,6 +6,8 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
@@ -15,8 +17,10 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
+import com.google.android.gms.location.CurrentLocationRequest
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import java.util.concurrent.TimeUnit
 
 /**
  * Ponte entre a interface e a localização nativa. A interface só liga, desliga
@@ -134,13 +138,54 @@ class FarolLocalizacaoPlugin : Plugin() {
             return
         }
         Motor.ativar(context)
-        // Uma leitura de baixo consumo para saber onde armar a primeira cerca.
-        LocationServices.getFusedLocationProviderClient(context)
-            .getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, null)
-            .addOnSuccessListener { local ->
-                if (local != null) Motor.receber(context, listOf(Evento.NovaPosicao(Motor.amostraDe(local))))
-            }
+        lerAgora()
         call.resolve()
+    }
+
+    // Com o app na tela, a própria posição se renova sozinha: quem olha o mapa espera
+    // se ver nele, e no lugar certo. Fora da tela volta a valer só a coleta econômica.
+    private val relogio = Handler(Looper.getMainLooper())
+    private val renovar = object : Runnable {
+        override fun run() {
+            val armazem = Armazem(context)
+            if (armazem.membro && armazem.ativo && Permissoes.segundoPlano(context)) lerAgora()
+            relogio.postDelayed(this, INTERVALO_NA_TELA_MS)
+        }
+    }
+
+    override fun handleOnResume() {
+        super.handleOnResume()
+        relogio.removeCallbacks(renovar)
+        renovar.run()
+    }
+
+    override fun handleOnPause() {
+        relogio.removeCallbacks(renovar)
+        super.handleOnPause()
+    }
+
+    /**
+     * Uma leitura só, precisa, e enviada na hora. Parado, o aparelho não coleta e o
+     * lote demora: sem isto, quem acabou de ativar ficaria minutos "sem posição".
+     * Leitura com menos de vinte segundos é reaproveitada, sem ligar o GPS de novo.
+     */
+    @SuppressLint("MissingPermission")
+    private fun lerAgora() {
+        val app = context.applicationContext
+        val pedido = CurrentLocationRequest.Builder()
+            .setPriority(Priority.PRIORITY_HIGH_ACCURACY)
+            .setMaxUpdateAgeMillis(TimeUnit.SECONDS.toMillis(20))
+            .setDurationMillis(TimeUnit.SECONDS.toMillis(30))
+            .build()
+        LocationServices.getFusedLocationProviderClient(app)
+            .getCurrentLocation(pedido, null)
+            .addOnSuccessListener { local ->
+                if (local != null) {
+                    Motor.receber(app, listOf(Evento.NovaPosicao(Motor.amostraDe(local)))) {
+                        Atuadores.enviarAgora(app)
+                    }
+                }
+            }
     }
 
     @PluginMethod
@@ -177,5 +222,9 @@ class FarolLocalizacaoPlugin : Plugin() {
         put("notificacoes", getPermissionState("notificacoes").toString())
         put("isentoDeBateria", Permissoes.isentoDeBateria(context))
         put("livreDePausaPorDesuso", Permissoes.livreDePausaPorDesuso(context))
+    }
+
+    private companion object {
+        val INTERVALO_NA_TELA_MS = TimeUnit.SECONDS.toMillis(30)
     }
 }

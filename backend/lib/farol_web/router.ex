@@ -21,7 +21,7 @@ defmodule FarolWeb.Router do
     get "/saude", SaudeController, :show
   end
 
-  # Sem credencial: quem entra apresenta o segredo de instalação ou a chave do grupo.
+  # Sem credencial: criar grupo tem cota por dia; entrar exige a chave do grupo.
   scope "/api", FarolWeb do
     pipe_through :api
 
