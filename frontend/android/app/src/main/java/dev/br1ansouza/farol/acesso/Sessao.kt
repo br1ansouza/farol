@@ -1,6 +1,9 @@
 package dev.br1ansouza.farol.acesso
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.webkit.WebStorage
 import java.io.File
 import dev.br1ansouza.farol.localizacao.Armazem
 import dev.br1ansouza.farol.localizacao.Atuadores
@@ -15,5 +18,7 @@ object Sessao {
         Armazem(app).esquecerGrupo()
         Credencial.apagar()
         File(app.cacheDir, "fotos").deleteRecursively()
+        // O último estado do grupo fica em cache na WebView; sai junto.
+        Handler(Looper.getMainLooper()).post { WebStorage.getInstance().deleteAllData() }
     }
 }
