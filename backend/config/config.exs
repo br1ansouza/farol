@@ -36,7 +36,8 @@ config :phoenix, :filter_parameters, [
   "chave",
   "segredo",
   "assinatura",
-  "foto"
+  "foto",
+  "token"
 ]
 
 # Use Jason for JSON parsing in Phoenix

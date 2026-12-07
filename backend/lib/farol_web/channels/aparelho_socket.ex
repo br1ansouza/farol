@@ -5,7 +5,7 @@ defmodule FarolWeb.AparelhoSocket do
   """
   use Phoenix.Socket
 
-  alias Farol.Acesso.Aparelho
+  alias Farol.Acesso.{Aparelho, Limite}
   alias Farol.Repo
 
   @validade_do_token_s 60
@@ -21,7 +21,9 @@ defmodule FarolWeb.AparelhoSocket do
            Phoenix.Token.verify(FarolWeb.Endpoint, "socket do aparelho", token,
              max_age: @validade_do_token_s
            ),
-         %Aparelho{} <- Repo.get(Aparelho, id) do
+         %Aparelho{} <- Repo.get(Aparelho, id),
+         # Uma conexão por token: quem copiar o token de um log não abre outra.
+         true <- Limite.primeira_vez?({:token_do_socket, token}, @validade_do_token_s) do
       {:ok, assign(socket, :aparelho_id, id)}
     else
       _ -> :error
