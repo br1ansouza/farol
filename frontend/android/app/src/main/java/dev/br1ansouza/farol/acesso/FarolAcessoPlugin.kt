@@ -17,6 +17,7 @@ import com.getcapacitor.annotation.CapacitorPlugin
 import dev.br1ansouza.farol.localizacao.Armazem
 import org.json.JSONException
 import org.json.JSONObject
+import java.io.File
 import java.io.IOException
 
 /**
@@ -84,7 +85,7 @@ class FarolAcessoPlugin : Plugin() {
     fun requisitar(call: PluginCall) {
         val metodo = call.getString("metodo")
         val caminho = call.getString("caminho")
-        if (metodo !in listOf("GET", "POST", "DELETE") || caminho == null || !caminho.startsWith("/api/")) {
+        if (metodo !in listOf("GET", "POST", "PUT", "DELETE") || caminho == null || !caminho.startsWith("/api/")) {
             call.reject("Requisição inválida.")
             return
         }
@@ -107,6 +108,41 @@ class FarolAcessoPlugin : Plugin() {
             return
         }
         call.resolve(JSObject().put("status", resposta.status).put("corpo", resposta.corpo))
+    }
+
+    /**
+     * Baixa a foto de um aparelho do grupo e guarda em disco pelo hash do conteúdo:
+     * cada foto é baixada uma vez só. Devolve o caminho do arquivo.
+     */
+    @PluginMethod
+    fun foto(call: PluginCall) {
+        val aparelho = call.getString("aparelhoId").orEmpty()
+        val hash = call.getString("hash").orEmpty()
+        val tamanho = call.getString("tamanho").orEmpty()
+        val seguro = Regex("^[A-Za-z0-9_-]{1,64}$")
+        if (!seguro.matches(aparelho) || !seguro.matches(hash) || tamanho !in listOf("pequena", "media")) {
+            call.reject("Foto inválida.")
+            return
+        }
+
+        val pasta = File(context.cacheDir, "fotos").apply { mkdirs() }
+        val arquivo = File(pasta, "$aparelho-$hash-$tamanho.webp")
+        if (!arquivo.exists()) {
+            val bytes = try {
+                Api.bytesAssinados(context, "/api/aparelhos/$aparelho/foto/$tamanho")
+            } catch (_: IOException) {
+                null
+            }
+            if (bytes == null) {
+                call.reject("Foto indisponível.", "SEM_FOTO")
+                return
+            }
+            // Fotos antigas do mesmo aparelho não servem mais.
+            pasta.listFiles { f -> f.name.startsWith("$aparelho-") && f.name.endsWith("-$tamanho.webp") }
+                ?.forEach { it.delete() }
+            arquivo.writeBytes(bytes)
+        }
+        call.resolve(JSObject().put("caminho", arquivo.absolutePath))
     }
 
     /** Sai do grupo: avisa o servidor e apaga tudo do aparelho, mesmo sem conexão. */

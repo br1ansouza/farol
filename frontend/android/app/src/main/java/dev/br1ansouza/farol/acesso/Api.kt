@@ -44,6 +44,29 @@ object Api {
         )
     }
 
+    /** Baixa um arquivo binário (foto) com a assinatura do aparelho; nulo se o servidor não entregar. */
+    fun bytesAssinados(context: Context, caminho: String): ByteArray? {
+        val armazem = Armazem(context)
+        val servidor = armazem.urlDoServidor ?: return null
+        val aparelho = armazem.idDoAparelho ?: return null
+        val quando = (System.currentTimeMillis() / 1000).toString()
+        val texto = listOf("GET", caminho, quando, sha256("")).joinToString("\n")
+
+        val conexao = URL(servidor + caminho).openConnection() as HttpURLConnection
+        try {
+            conexao.connectTimeout = 15_000
+            conexao.readTimeout = 15_000
+            conexao.instanceFollowRedirects = false
+            conexao.setRequestProperty("x-farol-aparelho", aparelho)
+            conexao.setRequestProperty("x-farol-quando", quando)
+            conexao.setRequestProperty("x-farol-assinatura", Credencial.assinar(texto))
+            if (conexao.responseCode != 200) return null
+            return conexao.inputStream.use { it.readNBytes(LIMITE_DA_RESPOSTA) }
+        } finally {
+            conexao.disconnect()
+        }
+    }
+
     /** Só para criar grupo e entrar: quem ainda não tem credencial apresenta segredo ou chave no corpo. */
     fun aberta(servidor: String, caminho: String, corpo: String): Resposta =
         enviar(servidor, "POST", caminho, corpo, emptyMap())

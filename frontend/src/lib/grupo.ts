@@ -3,6 +3,7 @@ import { api } from './acesso';
 export interface Aparelho {
   id: string;
   nome: string;
+  foto_hash: string | null;
   entrou_em: string;
   este: boolean;
 }
@@ -50,5 +51,9 @@ export const destrancar = async () => guardar(await api<Grupo>('POST', '/api/gru
 export const trocarChave = async () =>
   (await api<{ chave: string }>('POST', '/api/grupo/chave')).chave;
 export const removerAparelho = (id: string) => api<void>('DELETE', `/api/aparelhos/${id}`);
+export const renomear = (nome: string) => api<{ nome: string }>('PUT', '/api/perfil', { nome });
+export const enviarFoto = (foto: string) =>
+  api<{ foto_hash: string }>('PUT', '/api/perfil/foto', { foto });
+export const removerFoto = () => api<void>('DELETE', '/api/perfil/foto');
 export const buscarEventos = async () =>
   (await api<{ eventos: Evento[] }>('GET', '/api/eventos')).eventos;

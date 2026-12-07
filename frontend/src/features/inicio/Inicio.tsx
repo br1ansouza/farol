@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { Avatar } from '@/components/Avatar';
 import { Botao } from '@/components/Botao';
 import { Marca } from '@/components/Marca';
 import { Aviso, Secao } from '@/components/Tela';
+import { Perfil } from '@/features/perfil/Perfil';
 import { acesso, ForaDoGrupo, mensagemDe } from '@/lib/acesso';
 import {
+  type Aparelho,
   buscarEventos,
   buscarGrupo,
   destrancar,
@@ -52,6 +55,7 @@ export function Inicio({ aoSairDoGrupo, aoGerarConvite, aoAbrirDiagnostico }: Pr
   const [erro, setErro] = useState<string | null>(null);
   const [confirmando, setConfirmando] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [editandoPerfil, setEditandoPerfil] = useState(false);
 
   const tratar = useCallback(
     (falha: unknown) => {
@@ -112,6 +116,11 @@ export function Inicio({ aoSairDoGrupo, aoGerarConvite, aoAbrirDiagnostico }: Pr
       aoSairDoGrupo();
     });
 
+  const este = grupo?.aparelhos.find((aparelho) => aparelho.este);
+  if (editandoPerfil && este) {
+    return <Perfil aparelho={este} aoVoltar={() => setEditandoPerfil(false)} aoMudar={atualizar} />;
+  }
+
   return (
     <main className="flex min-h-dvh flex-col gap-6 px-5 pt-[calc(env(safe-area-inset-top)+20px)] pb-[calc(env(safe-area-inset-bottom)+12px)]">
       <header className="flex flex-col gap-5">
@@ -151,8 +160,9 @@ export function Inicio({ aoSairDoGrupo, aoGerarConvite, aoAbrirDiagnostico }: Pr
 
       <Secao titulo="Aparelhos">
         {grupo?.aparelhos.map((aparelho) => (
-          <div key={aparelho.id} className="flex min-h-14 items-center justify-between gap-4 py-2">
-            <div className="min-w-0">
+          <div key={aparelho.id} className="flex min-h-16 items-center gap-3 py-2">
+            <Avatar aparelhoId={aparelho.id} nome={aparelho.nome} fotoHash={aparelho.foto_hash} />
+            <div className="min-w-0 flex-1">
               <p className="truncate text-body text-ink">{aparelho.nome}</p>
               <p className="text-caption text-ink-faint">
                 {aparelho.este
@@ -160,20 +170,14 @@ export function Inicio({ aoSairDoGrupo, aoGerarConvite, aoAbrirDiagnostico }: Pr
                   : `Entrou em ${dataHora.format(new Date(aparelho.entrou_em))}`}
               </p>
             </div>
-            {!aparelho.este &&
-              (confirmando === aparelho.id ? (
-                <Botao
-                  variante="principal"
-                  disabled={ocupado}
-                  onClick={() => executar(() => removerAparelho(aparelho.id))}
-                >
-                  Confirmar
-                </Botao>
-              ) : (
-                <Botao disabled={ocupado} onClick={() => setConfirmando(aparelho.id)}>
-                  Remover
-                </Botao>
-              ))}
+            <AcaoDoAparelho
+              aparelho={aparelho}
+              confirmando={confirmando === aparelho.id}
+              ocupado={ocupado}
+              aoEditar={() => setEditandoPerfil(true)}
+              aoPedirRemocao={() => setConfirmando(aparelho.id)}
+              aoRemover={() => executar(() => removerAparelho(aparelho.id))}
+            />
           </div>
         ))}
         {!grupo && <p className="py-3 text-body text-ink-soft">Buscando os aparelhos do grupo.</p>}
@@ -251,5 +255,33 @@ export function Inicio({ aoSairDoGrupo, aoGerarConvite, aoAbrirDiagnostico }: Pr
         )}
       </footer>
     </main>
+  );
+}
+
+function AcaoDoAparelho({
+  aparelho,
+  confirmando,
+  ocupado,
+  aoEditar,
+  aoPedirRemocao,
+  aoRemover,
+}: {
+  aparelho: Aparelho;
+  confirmando: boolean;
+  ocupado: boolean;
+  aoEditar: () => void;
+  aoPedirRemocao: () => void;
+  aoRemover: () => void;
+}) {
+  if (aparelho.este) return <Botao onClick={aoEditar}>Editar</Botao>;
+
+  return confirmando ? (
+    <Botao variante="principal" disabled={ocupado} onClick={aoRemover}>
+      Confirmar
+    </Botao>
+  ) : (
+    <Botao disabled={ocupado} onClick={aoPedirRemocao}>
+      Remover
+    </Botao>
   );
 }
