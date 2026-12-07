@@ -114,5 +114,18 @@ export const buscarHistorico = (aparelhoId: string, de: Date, ate: Date) =>
     'GET',
     `/api/aparelhos/${aparelhoId}/historico?de=${encodeURIComponent(de.toISOString())}&ate=${encodeURIComponent(ate.toISOString())}`,
   );
+export interface Recado {
+  id: string;
+  de_id: string;
+  de: string | null;
+  texto: string;
+  em: string;
+}
+
+export const enviarRecado = (para: string, texto: string) =>
+  api<void>('POST', '/api/mensagens', { para, texto });
+/** Busca os recados pendentes. Cada um é entregue uma vez só. */
+export const buscarRecados = async () =>
+  (await api<{ mensagens: Recado[] }>('GET', '/api/mensagens/pendentes')).mensagens;
 export const buscarEventos = async () =>
   (await api<{ eventos: Evento[] }>('GET', '/api/eventos')).eventos;

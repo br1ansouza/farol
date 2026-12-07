@@ -6,6 +6,8 @@ import { EstadoDoServidor } from '@/components/EstadoDoServidor';
 import { FolhaDeHistorico } from '@/features/historico/FolhaDeHistorico';
 import { FolhaDeLugares } from '@/features/lugares/FolhaDeLugares';
 import { FolhaDePercursos } from '@/features/percursos/FolhaDePercursos';
+import { CompositorDeRecado } from '@/features/recados/CompositorDeRecado';
+import { RecadosRecebidos } from '@/features/recados/RecadosRecebidos';
 import { ForaDoGrupo } from '@/lib/acesso';
 import { descrever, situacao } from '@/lib/estado';
 import {
@@ -13,11 +15,13 @@ import {
   buscarGrupo,
   buscarLugares,
   buscarPercursos,
+  buscarRecados,
   type Grupo,
   grupoEmCache,
   guardar,
   type Lugar,
   type Percurso,
+  type Recado,
 } from '@/lib/grupo';
 import { mapa } from '@/lib/mapa';
 import { useEstadoDoServidor } from '@/lib/servidor';
@@ -68,6 +72,8 @@ export function Mapa({
   const [criandoLugar, setCriandoLugar] = useState(false);
   const [historicoDe, setHistoricoDe] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
+  const [recadoPara, setRecadoPara] = useState<string | null>(null);
+  const [recados, setRecados] = useState<Recado[]>([]);
 
   const estadoDoServidor = useEstadoDoServidor();
   const folha = useRef<HTMLElement>(null);
@@ -76,6 +82,17 @@ export function Mapa({
   const aparelhos = useMemo(() => grupo?.aparelhos ?? [], [grupo]);
   const escolhido = aparelhos.find((aparelho) => aparelho.id === selecionado);
   const emHistorico = aparelhos.find((aparelho) => aparelho.id === historicoDe);
+  const destinatario = aparelhos.find((aparelho) => aparelho.id === recadoPara);
+
+  // Recados chegam uma vez só: o que vier entra na pilha da tela até ser fechado.
+  const conferirRecados = useCallback(async () => {
+    try {
+      const novos = await buscarRecados();
+      if (novos.length > 0) setRecados((atuais) => [...atuais, ...novos]);
+    } catch {
+      // Sem conexão os recados ficam no servidor e chegam na próxima conferência.
+    }
+  }, []);
 
   const atualizar = useCallback(async () => {
     try {
@@ -98,7 +115,9 @@ export function Mapa({
   // Dados: busca ao abrir e ao voltar para o app; o canal entrega as mudanças no meio.
   useEffect(() => {
     const aoVoltar = () => {
-      if (document.visibilityState === 'visible') void atualizar();
+      if (document.visibilityState !== 'visible') return;
+      void atualizar();
+      void conferirRecados();
     };
     aoVoltar();
     document.addEventListener('visibilitychange', aoVoltar);
@@ -129,13 +148,14 @@ export function Mapa({
         ),
       aoSairAparelho: () => void atualizar(),
       aoTerminarPercurso: () => void atualizar(),
+      aoChegarRecado: () => void conferirRecados(),
     });
 
     return () => {
       document.removeEventListener('visibilitychange', aoVoltar);
       parar();
     };
-  }, [atualizar, servidor]);
+  }, [atualizar, conferirRecados, servidor]);
 
   useEffect(() => {
     if (estadoDoServidor === 'pronto') return;
@@ -186,6 +206,7 @@ export function Mapa({
   };
 
   const verTodos = () => {
+    setRecadoPara(null);
     setSelecionado(null);
     setHistoricoDe(null);
     mapa.enquadrarTodos();
@@ -240,6 +261,18 @@ export function Mapa({
         <div className="pointer-events-auto empty:hidden">
           <EstadoDoServidor aoTentar={() => void atualizar()} />
         </div>
+        <div className="pointer-events-auto empty:hidden">
+          <RecadosRecebidos
+            recados={recados}
+            aoFechar={(id) => setRecados((atuais) => atuais.filter((recado) => recado.id !== id))}
+            aoResponder={(aparelhoId) => {
+              setRecados((atuais) => atuais.filter((recado) => recado.de_id !== aparelhoId));
+              setHistoricoDe(null);
+              setSelecionado(aparelhoId);
+              setRecadoPara(aparelhoId);
+            }}
+          />
+        </div>
       </div>
 
       {criandoLugar && (
@@ -257,7 +290,9 @@ export function Mapa({
         ref={folha}
         className={`absolute inset-x-0 bottom-0 z-10 flex ${alturaDaFolha} flex-col rounded-t-2xl border-hairline border-t bg-bg pb-[env(safe-area-inset-bottom)]`}
       >
-        {emHistorico ? (
+        {destinatario ? (
+          <CompositorDeRecado para={destinatario} aoFechar={() => setRecadoPara(null)} />
+        ) : emHistorico ? (
           <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-3">
             <FolhaDeHistorico aparelho={emHistorico} aoVoltar={() => setHistoricoDe(null)} />
           </div>
@@ -268,6 +303,7 @@ export function Mapa({
               agora={agora}
               aoFechar={verTodos}
               aoVerHistorico={() => setHistoricoDe(escolhido.id)}
+              aoMandarRecado={() => setRecadoPara(escolhido.id)}
             />
           </div>
         ) : (
