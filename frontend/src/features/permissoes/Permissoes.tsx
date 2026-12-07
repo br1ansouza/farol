@@ -3,6 +3,7 @@ import {
   BatteryCharging,
   Bell,
   Check,
+  Hourglass,
   type LucideIcon,
   MapPin,
   MapPinned,
@@ -21,7 +22,7 @@ interface Props {
 }
 
 interface Passo {
-  chave: 'localizacao' | 'segundoPlano' | 'atividade' | 'notificacoes' | 'bateria';
+  chave: 'localizacao' | 'segundoPlano' | 'atividade' | 'notificacoes' | 'bateria' | 'desuso';
   titulo: string;
   porque: string;
   icone: LucideIcon;
@@ -74,6 +75,15 @@ const passos: Passo[] = [
     obrigatorio: false,
     concedida: (d) => d.permissoes.isentoDeBateria,
   },
+  {
+    chave: 'desuso',
+    titulo: 'Não pausar se ficar sem uso',
+    porque:
+      'Quem fica meses sem abrir um app tem as permissões retiradas pelo Android, e o Farol pararia de mostrar onde este aparelho está. Na tela do Android, desligue "Pausar atividade do app se não for usado".',
+    icone: Hourglass,
+    obrigatorio: false,
+    concedida: (d) => d.permissoes.livreDePausaPorDesuso,
+  },
 ];
 
 /** Pede uma permissão de cada vez, dizendo para que serve, antes de ligar o compartilhamento. */
@@ -112,7 +122,9 @@ export function Permissoes({ aoConcluir }: Props) {
     executar(() =>
       passo.chave === 'bateria'
         ? localizacao.pedirIsencaoDeBateria()
-        : localizacao.pedirPermissao({ qual: passo.chave }),
+        : passo.chave === 'desuso'
+          ? localizacao.pedirSemPausaPorDesuso()
+          : localizacao.pedirPermissao({ qual: passo.chave }),
     );
 
   const comecar = () =>
