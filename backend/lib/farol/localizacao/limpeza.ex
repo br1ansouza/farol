@@ -2,14 +2,15 @@ defmodule Farol.Localizacao.Limpeza do
   @moduledoc """
   Apaga, uma vez por dia, o que passou do prazo de histórico: posições,
   percursos, eventos do grupo e o último estado de aparelhos que pararam de
-  enviar. Nada de localização fica guardado no servidor além disso.
+  enviar. Grupo que ficou sem aparelho sai inteiro, com os lugares dele. Nada
+  de localização fica guardado no servidor além disso.
   """
 
   use GenServer
 
   import Ecto.Query
 
-  alias Farol.Acesso.{Aparelho, Evento}
+  alias Farol.Acesso.{Aparelho, Evento, Grupo}
   alias Farol.Localizacao.Posicao
   alias Farol.Mensagens
   alias Farol.Percursos.Percurso
@@ -54,11 +55,21 @@ defmodule Farol.Localizacao.Limpeza do
         ]
       )
 
+    # Grupo sem aparelho e que não aceita mais ninguém: ninguém volta a ver o que
+    # está nele, e os lugares guardam coordenada de casa e de trabalho.
+    {grupos, _} =
+      Repo.delete_all(
+        from g in Grupo,
+          where: g.trancado or g.tranca_sozinho_em < ^agora,
+          where: g.id not in subquery(from a in Aparelho, select: a.grupo_id)
+      )
+
     %{
       posicoes: posicoes,
       percursos: percursos,
       eventos: eventos,
       estados: estados,
+      grupos: grupos,
       mensagens: Mensagens.limpar_antigas(agora)
     }
   end

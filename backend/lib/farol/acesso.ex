@@ -126,20 +126,41 @@ defmodule Farol.Acesso do
   @doc """
   Identifica o aparelho pela assinatura da requisição. A assinatura vale por
   pouco tempo e uma vez só.
+
+  Assinatura que confere, mas chegou fora do prazo ou repetida, devolve o
+  motivo: o aparelho continua no grupo. Relógio de celular atrasa e a rede
+  repete requisição sozinha; quem chama não pode tratar isso como remoção.
   """
   def autenticar(aparelho_id, quando, assinatura, metodo, caminho, corpo) do
     with {:ok, aparelho_id} <- Ecto.UUID.cast(aparelho_id),
          {segundos, ""} <- Integer.parse(quando),
-         true <- abs(System.os_time(:second) - segundos) <= @tolerancia_do_relogio_s,
          {:ok, assinatura_bruta} <- Base.decode64(assinatura),
          %Aparelho{} = aparelho <- Repo.get(Aparelho, aparelho_id),
          texto = Assinatura.texto_assinado(metodo, caminho, quando, corpo),
          true <- Assinatura.confere?(aparelho.chave_publica, texto, assinatura_bruta),
          {:ok, identificador} <- Assinatura.identificador(assinatura_bruta),
-         true <- Limite.primeira_vez?({aparelho.id, identificador}, 2 * @tolerancia_do_relogio_s) do
+         :ok <- no_prazo(segundos),
+         :ok <- inedita(aparelho.id, identificador) do
       {:ok, aparelho}
     else
+      {:error, motivo} when motivo in [:fora_do_prazo, :repetida] -> {:error, motivo}
       _ -> :error
+    end
+  end
+
+  defp no_prazo(segundos) do
+    if abs(System.os_time(:second) - segundos) <= @tolerancia_do_relogio_s do
+      :ok
+    else
+      {:error, :fora_do_prazo}
+    end
+  end
+
+  defp inedita(aparelho_id, identificador) do
+    if Limite.primeira_vez?({aparelho_id, identificador}, 2 * @tolerancia_do_relogio_s) do
+      :ok
+    else
+      {:error, :repetida}
     end
   end
 
@@ -180,7 +201,7 @@ defmodule Farol.Acesso do
 
   @doc """
   Remove um aparelho do mesmo grupo (ou o próprio: sair). Alvo de outro grupo
-  responde como inexistente.
+  responde como inexistente. Quando sai o último aparelho, o grupo é apagado.
   """
   def remover_aparelho(%Aparelho{} = autor, alvo_id) do
     with {:ok, alvo_id} <- Ecto.UUID.cast(alvo_id),
@@ -207,8 +228,21 @@ defmodule Farol.Acesso do
   end
 
   defp apagar_aparelho(autor, alvo) do
-    tipo = if alvo.id == autor.id, do: "aparelho_saiu", else: "aparelho_removido"
+    # Trava a linha do grupo, como a entrada faz: sair e entrar ao mesmo tempo não se atropelam.
+    Repo.one!(from g in Grupo, where: g.id == ^autor.grupo_id, select: g.id, lock: "FOR UPDATE")
     Repo.delete!(alvo)
+
+    if quantos_aparelhos(autor.grupo_id) == 0 do
+      # Saiu o último: o grupo vai junto, com lugares e eventos. Coordenada de casa
+      # e de trabalho não fica guardada sem ninguém no grupo para ver.
+      Repo.delete_all(from g in Grupo, where: g.id == ^autor.grupo_id)
+    else
+      registrar_saida(autor, alvo)
+    end
+  end
+
+  defp registrar_saida(autor, alvo) do
+    tipo = if alvo.id == autor.id, do: "aparelho_saiu", else: "aparelho_removido"
     Repo.insert!(evento(alvo, tipo))
 
     # Quem foi removido por outro ainda tem o convite guardado (ou pode ter gerado um
