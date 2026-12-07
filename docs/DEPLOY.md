@@ -27,8 +27,11 @@ docker build -t farol backend
 
 ```sh
 docker run --rm --env-file producao.env farol /app/bin/migrate
-docker run -d --env-file producao.env -p 4000:4000 farol
+docker run -d --env-file producao.env -p 127.0.0.1:4000:4000 farol
 ```
+
+A porta fica só em `127.0.0.1`: quem atende a internet é o proxy com TLS na frente. Se a
+porta do servidor ficar aberta direto, qualquer um manda o `x-forwarded-for` que quiser.
 
 A migração cria a extensão `postgis`; o usuário do banco precisa poder criá-la (ou ela já
 precisa existir).

@@ -22,6 +22,13 @@ defmodule FarolWeb.EndpointTest do
     on_exit(fn -> Application.delete_env(:farol, :proxy_confiavel) end)
 
     assert get(com_cabecalho, ~p"/api/saude").remote_ip == {203, 0, 113, 7}
+
+    # O cliente pode inventar o começo da lista; vale o que o proxy acrescentou no fim.
+    forjado = put_req_header(conn, "x-forwarded-for", "198.51.100.1, 203.0.113.9")
+    assert get(forjado, ~p"/api/saude").remote_ip == {203, 0, 113, 9}
+
+    lixo = put_req_header(conn, "x-forwarded-for", "nao-e-ip")
+    assert get(lixo, ~p"/api/saude").remote_ip == {127, 0, 0, 1}
   end
 
   test "corpo acima do limite é recusado antes de processar", %{conn: conn} do
