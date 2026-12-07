@@ -75,3 +75,39 @@ alinhado ao limite do corpo da requisição; resposta de erro sem criar átomo e
 
 Revisão de código e testes automatizados não equivalem a um pentest. Antes de abrir o app
 para gente de fora, vale um teste feito por terceiros.
+
+## Segunda passada
+
+Data: 07/12/2026, depois da primeira. Escopo: o mesmo código, as rotas expostas, as
+dependências travadas (Hex, npm, Gradle, imagens Docker, Actions) contra os avisos
+publicados até a data, e a configuração do repositório no GitHub. Sem acesso ao painel do
+Render nem do Neon.
+
+Nenhum achado crítico ou alto. O isolamento entre grupos continuou de pé.
+
+| # | Severidade | Achado | Situação |
+|---|---|---|---|
+| S1 | Média | Assinatura válida, mas fora do prazo ou repetida, respondia 401, e o app trata 401 como "fui removido": apaga a credencial e sai do grupo sem volta. Bastava o relógio do aparelho errar mais de dois minutos, ou a rede reenviar sozinha uma requisição que o servidor já tinha atendido | Corrigido no servidor: 400 e 409. 401 ficou só para aparelho desconhecido e assinatura que não confere |
+| S2 | Baixa | Grupo de onde todos saíram ficava no banco para sempre, com os lugares (coordenada de casa e de trabalho) | Corrigido: o grupo é apagado quando sai o último aparelho; a limpeza diária apaga os que já estavam órfãos |
+| S3 | Baixa | Erlang/OTP 29.1.2 e Elixir 1.20.4 estavam uma versão atrás das correções de segurança (29.1.3, 1.20.5) | Atualizado, com a imagem base Debian. Nenhuma das falhas corrigidas era alcançável de fora neste servidor |
+| S4 | Média | A `main` aceita merge sem esperar os checks: o PR #34 entrou com o CI rodando, e o job `build` terminou em falha. É da `main` que saem o deploy e o APK assinado | Aberto: exige mudar a regra da branch no GitHub |
+| S5 | Média | Alertas e atualizações de segurança do Dependabot desligados: aviso novo só aparece no próximo push | Aberto: configuração do repositório |
+| S6 | Média | No Render, o último salto de `x-forwarded-for` pode ser um endereço compartilhado por muita gente. Se for, a cota por origem vale para todos juntos: dez chaves erradas de um estranho travam a entrada dos outros | A conferir no ar, ver `docs/DEPLOY.md` |
+| S7 | Baixa | Rotas sem credencial consultam o banco sem limite: `/api/saude` e qualquer requisição com assinatura inválida de um identificador bem formado | Aberto |
+| S8 | Baixa | O contador global de entrada (M3) ainda enche com cerca de vinte endereços mandando chave bem formada e errada. A chave tem 256 bits: o contador não protege nada que o limite por origem já não proteja | Aberto |
+
+S1 não foi reproduzido em aparelho: saiu da leitura do servidor e do código Kotlin. O
+reenvio automático é comportamento conhecido do cliente HTTP do Android em rede instável.
+
+### Dependências e serviços
+
+- `mix deps.audit`, `mix hex.audit` e `bun audit` sem achados nas versões travadas.
+- Falhas de TLS do Erlang/OTP de 2026 (CVE-2026-55953, CVE-2026-89422, CVE-2026-124286)
+  já estavam corrigidas na 29.1.2. As do Bandit, do Plug e do Plug.Crypto estão corrigidas
+  nas versões em uso; a do Capacitor (CVE-2026-103922) não alcança a 9.1.0.
+- As dez Actions estão fixadas no SHA que corresponde à tag indicada, e na última versão.
+- Dependências do Gradle não têm auditoria automática no CI; ficam com o Dependabot.
+- A libvips vem pré-compilada dentro do `vix` 0.44.1 (pacote `sharp-libvips` v8.18.8-rc1).
+  As falhas de 2026 no leitor de EXIF e em TIFF para HEIF foram corrigidas até a 8.18.2;
+  as outras são de carregadores que não aceitamos (CSV, matriz), e a foto só chega à
+  biblioteca depois de conferida a assinatura do arquivo.

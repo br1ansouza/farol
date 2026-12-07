@@ -4,6 +4,7 @@ defmodule Farol.HistoricoTest do
   import Farol.AcessoFixtures
 
   alias Farol.Acesso
+  alias Farol.Acesso.Grupo
   alias Farol.Localizacao
   alias Farol.Localizacao.{Historico, Limpeza, Posicao}
   alias Farol.Percursos
@@ -89,6 +90,22 @@ defmodule Farol.HistoricoTest do
 
     assert %{aparelhos: [%{ultima_lat: nil, visto_em: nil, lugar_id: nil}]} =
              Acesso.grupo_de(aparelho)
+  end
+
+  test "grupo que ficou sem aparelho é apagado quando não aceita mais ninguém" do
+    %{grupo: vazio, aparelho: aparelho} = grupo_fixture("Vazio")
+    %{grupo: em_uso} = grupo_fixture("Em uso")
+    # Como ficava antes: o último aparelho saía e o grupo continuava no banco.
+    Repo.delete!(aparelho)
+
+    # Nas primeiras 24 horas o convite ainda vale: fica.
+    assert %{grupos: 0} = Limpeza.executar()
+
+    depois = DateTime.add(DateTime.utc_now(), 2 * 86_400, :second)
+    assert %{grupos: 1} = Limpeza.executar(depois)
+
+    refute Repo.get(Grupo, vazio.id)
+    assert Repo.get(Grupo, em_uso.id)
   end
 
   test "o prazo nunca fica abaixo de sete dias" do

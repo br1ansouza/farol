@@ -8,6 +8,8 @@ defmodule FarolWeb.Plugs.AparelhoAutenticado do
 
   alias Farol.Acesso
   alias FarolWeb.CorpoBruto
+  alias FarolWeb.ErrorJSON
+  alias Plug.Conn.Status
 
   def init(opcoes), do: opcoes
 
@@ -28,13 +30,21 @@ defmodule FarolWeb.Plugs.AparelhoAutenticado do
       |> assign(:aparelho, aparelho)
       |> put_resp_header("cache-control", "no-store")
     else
-      _ ->
-        conn
-        |> put_status(:unauthorized)
-        |> Phoenix.Controller.put_view(json: FarolWeb.ErrorJSON)
-        |> Phoenix.Controller.render(:"401")
-        |> halt()
+      # A assinatura confere, mas chegou fora do prazo ou repetida: o aparelho
+      # continua no grupo. O app trata 401 como "fui removido" e apaga a própria
+      # credencial; relógio atrasado ou requisição repetida pela rede não é isso.
+      {:error, :fora_do_prazo} -> recusar(conn, :bad_request)
+      {:error, :repetida} -> recusar(conn, :conflict)
+      _ -> recusar(conn, :unauthorized)
     end
+  end
+
+  defp recusar(conn, status) do
+    conn
+    |> put_status(status)
+    |> put_resp_header("cache-control", "no-store")
+    |> Phoenix.Controller.json(ErrorJSON.render("#{Status.code(status)}.json", %{}))
+    |> halt()
   end
 
   defp caminho(%{query_string: ""} = conn), do: conn.request_path
