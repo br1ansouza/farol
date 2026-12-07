@@ -20,6 +20,25 @@ export function haQuanto(quando: string, agora = Date.now()): string {
 
 const kmh = (ms: number) => Math.round(ms * 3.6);
 
+export const velocidade = (ms: number) => `${kmh(ms)} km/h`;
+
+const hora = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const diaDaSemana = new Intl.DateTimeFormat('pt-BR', {
+  weekday: 'short',
+  day: '2-digit',
+  month: '2-digit',
+});
+
+/** "Hoje, 12:17", "Ontem, 08:40" ou "sex., 04/12, 19:05". */
+export function quandoFoi(instante: string, agora = Date.now()): string {
+  const data = new Date(instante);
+  const inicioDeHoje = new Date(agora);
+  inicioDeHoje.setHours(0, 0, 0, 0);
+  const diasAtras = Math.ceil((inicioDeHoje.getTime() - data.getTime()) / 86_400_000);
+  const dia = diasAtras <= 0 ? 'Hoje' : diasAtras === 1 ? 'Ontem' : diaDaSemana.format(data);
+  return `${dia}, ${hora.format(data)}`;
+}
+
 export function duracao(segundos: number): string {
   const minutos = Math.max(1, Math.round(segundos / 60));
   if (minutos < 60) return `${minutos} min`;
