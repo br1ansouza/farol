@@ -9,6 +9,7 @@ defmodule Farol.Acesso.Aparelho do
   schema "aparelhos" do
     field :nome, :string
     field :chave_publica, :binary
+    field :foto_hash, :string
 
     belongs_to :grupo, Farol.Acesso.Grupo
 
