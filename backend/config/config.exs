@@ -19,7 +19,9 @@ config :farol, FarolWeb.Endpoint,
     formats: [json: FarolWeb.ErrorJSON],
     layout: false
   ],
-  pubsub_server: Farol.PubSub
+  pubsub_server: Farol.PubSub,
+  # Origem da WebView do Capacitor no Android.
+  check_origin: ["https://localhost"]
 
 # Configure Elixir's Logger
 config :logger, :default_formatter,

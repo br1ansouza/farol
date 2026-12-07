@@ -31,6 +31,7 @@ defmodule FarolWeb.Router do
     put "/perfil", PerfilController, :renomear
     put "/perfil/foto", PerfilController, :trocar_foto
     delete "/perfil/foto", PerfilController, :remover_foto
+    post "/socket", SocketController, :create
     get "/eventos", EventoController, :index
     post "/posicoes", PosicaoController, :create
   end

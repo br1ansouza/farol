@@ -3,7 +3,7 @@ defmodule Farol.Localizacao do
   Recebe e guarda as posições enviadas pelos aparelhos.
   """
 
-  alias Farol.Localizacao.Posicao
+  alias Farol.Localizacao.{Estado, Posicao}
   alias Farol.Repo
 
   @tamanho_maximo_lote 500
@@ -37,6 +37,11 @@ defmodule Farol.Localizacao do
       |> Enum.uniq_by(& &1.id)
 
     Repo.insert_all(Posicao, linhas, on_conflict: :nothing, conflict_target: :id)
+
+    case Enum.max_by(linhas, & &1.registrada_em, DateTime, fn -> nil end) do
+      nil -> :ok
+      mais_recente -> Estado.atualizar(aparelho_id, mais_recente)
+    end
 
     {:ok, %{aceitas: length(linhas), rejeitadas: length(rejeitadas)}}
   end

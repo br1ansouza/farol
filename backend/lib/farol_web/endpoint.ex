@@ -1,6 +1,12 @@
 defmodule FarolWeb.Endpoint do
   use Phoenix.Endpoint, otp_app: :farol
 
+  # Tempo real para quem está com o app aberto. Só WebSocket; a origem aceita é
+  # a da WebView do app.
+  socket "/socket", FarolWeb.AparelhoSocket,
+    websocket: [max_frame_size: 16_000, timeout: 45_000],
+    longpoll: false
+
   # Teto do corpo de qualquer requisição JSON. Rotas que precisarem de mais
   # (foto do perfil) definem o próprio limite.
   @limite_corpo 256_000
