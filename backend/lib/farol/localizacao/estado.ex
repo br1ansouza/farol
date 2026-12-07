@@ -26,7 +26,7 @@ defmodule Farol.Localizacao.Estado do
 
     anterior = Repo.get!(Aparelho, aparelho_id)
     grupo_id = anterior.grupo_id
-    lugar = Lugares.em(grupo_id, posicao.lat, posicao.lon)
+    lugar = Lugares.em(grupo_id, posicao.lat, posicao.lon, posicao.precisao_m)
     lugar_id = lugar && lugar.id
 
     # "Em Casa há 2 h": o relógio só zera quando muda o estado ou o lugar.

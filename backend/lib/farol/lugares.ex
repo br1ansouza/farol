@@ -11,8 +11,12 @@ defmodule Farol.Lugares do
   alias Farol.Repo
 
   @maximo_por_grupo 30
-  @raio_minimo_m 50
-  @raio_maximo_m 2_000
+  # Um lugar é uma casa, um prédio: mais que isso pega a vizinhança.
+  @raio_minimo_m 10
+  @raio_maximo_m 20
+  # O GPS erra alguns metros, mais ainda dentro de casa. A leitura conta como
+  # dentro do lugar se a margem de erro dela alcança o raio, até este teto.
+  @tolerancia_maxima_m 30
 
   def listar(%Aparelho{grupo_id: grupo_id}) do
     Repo.all(from l in Lugar, where: l.grupo_id == ^grupo_id, order_by: l.nome)
@@ -48,20 +52,23 @@ defmodule Farol.Lugares do
   end
 
   @doc """
-  Lugar do grupo que contém o ponto. Com mais de um, vence o de menor raio: o
-  mais específico.
+  Lugar do grupo que contém o ponto, considerando a margem de erro da leitura.
+  Com mais de um, vence o de menor raio: o mais específico.
   """
-  def em(grupo_id, lat, lon) do
+  def em(grupo_id, lat, lon, precisao_m \\ 0) do
+    tolerancia = min(precisao_m || 0, @tolerancia_maxima_m) / 1
+
     Repo.one(
       from l in Lugar,
         where: l.grupo_id == ^grupo_id,
         where:
           fragment(
-            "ST_DWithin(?, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)",
+            "ST_DWithin(?, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ? + ?)",
             field(l, :ponto),
             ^lon,
             ^lat,
-            l.raio_m
+            l.raio_m,
+            type(^tolerancia, :float)
           ),
         order_by: l.raio_m,
         limit: 1
@@ -86,12 +93,13 @@ defmodule Farol.Lugares do
       UPDATE aparelhos a SET lugar_id = (
         SELECT l.id FROM lugares l
         WHERE l.grupo_id = a.grupo_id
-          AND ST_DWithin(l.ponto, ST_SetSRID(ST_MakePoint(a.ultima_lon, a.ultima_lat), 4326)::geography, l.raio_m)
+          AND ST_DWithin(l.ponto, ST_SetSRID(ST_MakePoint(a.ultima_lon, a.ultima_lat), 4326)::geography,
+                         l.raio_m + least(coalesce(a.ultima_precisao_m, 0), $2))
         ORDER BY l.raio_m LIMIT 1
       )
       WHERE a.grupo_id = $1 AND a.ultima_lat IS NOT NULL
       """,
-      [Ecto.UUID.dump!(grupo_id)]
+      [Ecto.UUID.dump!(grupo_id), @tolerancia_maxima_m]
     )
   end
 
