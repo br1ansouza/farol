@@ -4,13 +4,12 @@ import { acesso, montarConvite } from '@/lib/acesso';
 
 interface Props {
   chave: string;
-  servidor: string;
   aoConcluir: () => void;
 }
 
 /** A chave aparece uma vez: o aparelho não guarda e o servidor só tem o hash. */
-export function ChaveDoGrupo({ chave, servidor, aoConcluir }: Props) {
-  const convite = montarConvite({ servidor, chave });
+export function ChaveDoGrupo({ chave, aoConcluir }: Props) {
+  const convite = montarConvite(chave);
 
   return (
     <Tela titulo="Convite do grupo">

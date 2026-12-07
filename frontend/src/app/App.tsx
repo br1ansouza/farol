@@ -88,13 +88,7 @@ export function App() {
   if (!liberado) return <Bloqueio aoLiberar={() => setLiberado(true)} />;
 
   if (chaveNova && estado.servidor) {
-    return (
-      <ChaveDoGrupo
-        chave={chaveNova}
-        servidor={estado.servidor}
-        aoConcluir={() => setChaveNova(null)}
-      />
-    );
+    return <ChaveDoGrupo chave={chaveNova} aoConcluir={() => setChaveNova(null)} />;
   }
 
   if (tela === 'diagnostico') return <Diagnostico aoVoltar={() => setTela('mapa')} />;

@@ -94,55 +94,20 @@ export async function api<T>(
   return (resposta.corpo ? JSON.parse(resposta.corpo) : undefined) as T;
 }
 
-export interface Convite {
-  servidor: string;
-  chave: string;
-}
-
-export function montarConvite({ servidor, chave }: Convite): string {
+export function montarConvite(chave: string): string {
   // A chave vai no fragmento: não aparece em log de quem processar o endereço.
-  return `farol://entrar?servidor=${encodeURIComponent(servidor)}#${chave}`;
-}
-
-/** Lê um convite colado ou aberto por link. O conteúdo é dado não confiável. */
-export function lerConvite(texto: string): Partial<Convite> {
-  const limpo = texto.trim();
-  const inicio = limpo.indexOf('farol://entrar');
-  if (inicio === -1) return /^[A-Za-z0-9_-]{43}$/.test(limpo) ? { chave: limpo } : {};
-
-  const link = limpo.slice(inicio).split(/\s/)[0] ?? '';
-  const [antes, chave = ''] = link.split('#');
-  const servidor = new URLSearchParams(antes?.split('?')[1] ?? '').get('servidor') ?? '';
-
-  return {
-    chave: /^[A-Za-z0-9_-]{43}$/.test(chave) ? chave : undefined,
-    servidor: servidorValido(servidor) ? servidor : undefined,
-  };
+  return `farol://entrar#${chave}`;
 }
 
 /**
- * Só esquema, host e porta. Usuário embutido (`https://nome-conhecido@outro.host`),
- * caminho, consulta e fragmento são recusados: serviriam para disfarçar o destino.
+ * Tira a chave do grupo de um convite colado ou aberto por link. Aceita a chave
+ * sozinha ou dentro de uma mensagem. O conteúdo é dado não confiável: o endereço
+ * do servidor nunca vem do convite.
  */
-export function servidorValido(texto: string): boolean {
-  let endereco: URL;
-  try {
-    endereco = new URL(texto);
-  } catch {
-    return false;
-  }
-  return (
-    (endereco.protocol === 'https:' || endereco.protocol === 'http:') &&
-    endereco.username === '' &&
-    endereco.password === '' &&
-    endereco.pathname === '/' &&
-    endereco.search === '' &&
-    endereco.hash === '' &&
-    !texto.endsWith('/')
-  );
-}
-
-/** O host para onde este aparelho vai mandar a localização, para mostrar antes de entrar. */
-export function hostDe(servidor: string): string | null {
-  return servidorValido(servidor) ? new URL(servidor).host : null;
+export function lerConvite(texto: string): string | null {
+  const limpo = texto.trim();
+  const chave = limpo.includes('farol://entrar')
+    ? ((limpo.slice(limpo.indexOf('farol://entrar')).split(/\s/)[0] ?? '').split('#')[1] ?? '')
+    : limpo;
+  return /^[A-Za-z0-9_-]{43}$/.test(chave) ? chave : null;
 }
