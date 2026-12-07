@@ -3,6 +3,43 @@
 O servidor é uma release do Phoenix em imagem Docker. Precisa de um Postgres **com PostGIS**
 e de TLS na frente (o app só fala `https` e `wss` fora do build de depuração).
 
+## Onde roda
+
+No mesmo desenho do TrackRide, tudo em plano gratuito:
+
+| Peça | Onde |
+|---|---|
+| Servidor (Docker) | Render, serviço `farol-api`, região Ohio |
+| Postgres + PostGIS | Neon, região AWS US East 2 (Ohio), a mesma do Render |
+| APK | GitHub Releases (`apk-latest`) |
+
+O plano gratuito do Render dorme depois de 15 minutos sem tráfego e leva cerca de um minuto
+para acordar. O app mostra "Ligando o servidor" e tenta de novo sozinho; as posições ficam
+na fila do aparelho e sobem quando ele responde.
+
+### Passo a passo
+
+1. **Neon:** criar o projeto na região Ohio e copiar a string de conexão direta (não a de
+   pool). Trocar o esquema para `ecto://`. A migração cria a extensão `postgis` sozinha.
+2. **Render:** New → Blueprint → este repositório. O `render.yaml` cria o serviço e gera
+   `SECRET_KEY_BASE` e `SEGREDO_DE_INSTALACAO`.
+3. No painel do serviço, preencher `DATABASE_URL` (do Neon) e `PHX_HOST`
+   (`farol-api.onrender.com`, sem `https://`).
+4. Depois do primeiro deploy, conferir `https://farol-api.onrender.com/api/saude`.
+5. No app, **Criar um grupo** com `https://farol-api.onrender.com` e o valor de
+   `SEGREDO_DE_INSTALACAO` copiado do painel do Render.
+
+O serviço acompanha a branch `main`. Se o deploy automático não disparar depois de um
+merge, usar **Manual Deploy** no painel.
+
+Conferir no ar se o limite de tentativas enxerga o endereço de quem chama: dez entradas
+erradas seguidas do mesmo aparelho devem responder 429. Se não responderem, o proxy do
+Render não é o último salto de `x-forwarded-for` e `PROXY_CONFIAVEL` precisa de ajuste.
+
+## Em outro lugar
+
+O servidor é uma imagem Docker comum; fora do Render, o que segue basta.
+
 ## Imagem
 
 ```sh
