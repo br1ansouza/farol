@@ -1,0 +1,71 @@
+# Contexto e planejamento locais (nunca versionar)
+CLAUDE.md
+CLAUDE.local.md
+DESIGN.md
+*.local.md
+.claude/
+.codex/
+.agents/
+BACKLOG.md
+docs/ARCHITECTURE.md
+docs/PROGRESS.md
+
+# Segredos e ambiente
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.cert
+*.crt
+*.p12
+*.pfx
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+secrets.properties
+google-services.json
+secrets.json
+id_rsa*
+*.gpg
+
+# Dados
+*.sql
+*.dump
+*.sqlite3
+*.db
+
+# Elixir
+_build/
+deps/
+cover/
+doc/
+erl_crash.dump
+*.ez
+priv/plts/
+backend/priv/static/assets/
+
+# Node / front
+node_modules/
+dist/
+build/
+
+# Android
+.gradle/
+.kotlin/
+**/build/
+local.properties
+*.iml
+.idea/
+captures/
+.cxx/
+.externalNativeBuild/
+
+# Logs, temporários, SO
+*.log
+tmp/
+*.tmp
+*.swp
+.DS_Store
+Thumbs.db
