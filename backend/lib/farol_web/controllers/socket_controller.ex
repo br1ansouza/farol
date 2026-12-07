@@ -6,6 +6,10 @@ defmodule FarolWeb.SocketController do
   def create(conn, _params) do
     aparelho = conn.assigns.aparelho
 
-    json(conn, %{token: AparelhoSocket.token_para(aparelho), topico: "grupo:#{aparelho.grupo_id}"})
+    json(conn, %{
+      token: AparelhoSocket.token_para(aparelho),
+      topico: "grupo:#{aparelho.grupo_id}",
+      caixa: "caixa:#{aparelho.id}"
+    })
   end
 end
