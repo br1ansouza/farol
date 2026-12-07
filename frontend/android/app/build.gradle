@@ -35,6 +35,11 @@ def githubRunNumber = System.getenv('GITHUB_RUN_NUMBER')
 def farolVersionCode = githubRunNumber ? 1000 + githubRunNumber.toInteger() : 1
 def farolVersionName = githubRunNumber ? "0.1.${githubRunNumber}" : '0.1'
 
+// O link do convite aponta para o servidor definido na montagem; o Android abre direto no app
+// os links desse host.
+def servidorDoConvite = System.getenv('PUBLIC_API_URL') ?: 'https://farol-api-vtcz.onrender.com'
+def hostDoConvite = new URI(servidorDoConvite).host ?: 'farol-api-vtcz.onrender.com'
+
 android {
     namespace = "dev.br1ansouza.farol"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -44,6 +49,7 @@ android {
         versionCode farolVersionCode
         versionName farolVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        addManifestPlaceholders([hostDoConvite: hostDoConvite])
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61

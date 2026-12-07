@@ -32,6 +32,20 @@ config :logger, :default_formatter,
 # (IP, ou /64 em IPv6) e no servidor inteiro.
 config :farol, grupos_por_dia: [por_origem: 3, no_servidor: 30]
 
+# O app que abre os links de convite: pacote e impressão digital (SHA-256) do
+# certificado que assina o APK de release. A impressão é pública: sai no log do
+# workflow do APK e em qualquer APK instalado.
+config :farol, :app_android,
+  pacote: "dev.br1ansouza.farol",
+  certificados: [
+    "6C:15:34:5D:F2:EC:DA:EA:50:AB:50:A1:84:39:67:7E:0D:02:CA:53:7A:0B:FC:24:E1:68:54:2C:69:D0:35:20"
+  ]
+
+# Conexão que avisa o aparelho na hora em que chega recado. O pulso fica abaixo
+# dos 100 s em que o proxy corta conexão parada; a duração, abaixo dos 15 minutos
+# sem requisição nova em que a hospedagem gratuita põe o servidor para dormir.
+config :farol, fluxo_de_recados: [duracao_ms: 14 * 60_000, pulso_ms: 50_000]
+
 # Coordenada e credencial nunca aparecem no log de parâmetros.
 config :phoenix, :filter_parameters, [
   "posicoes",

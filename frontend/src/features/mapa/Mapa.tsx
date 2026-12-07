@@ -7,14 +7,13 @@ import { FolhaDeHistorico } from '@/features/historico/FolhaDeHistorico';
 import { FolhaDeLugares } from '@/features/lugares/FolhaDeLugares';
 import { CompositorDeRecado } from '@/features/recados/CompositorDeRecado';
 import { RecadosRecebidos } from '@/features/recados/RecadosRecebidos';
-import { ForaDoGrupo } from '@/lib/acesso';
+import { acesso, ForaDoGrupo } from '@/lib/acesso';
 import { descrever, situacao } from '@/lib/estado';
 import {
   type Aparelho,
   buscarGrupo,
   buscarLugares,
   buscarPercursos,
-  buscarRecados,
   type Grupo,
   grupoEmCache,
   guardar,
@@ -90,14 +89,20 @@ export function Mapa({
   const emHistorico = aparelhos.find((aparelho) => aparelho.id === historicoDe);
   const destinatario = aparelhos.find((aparelho) => aparelho.id === recadoPara);
 
-  // Recados chegam uma vez só: o que vier entra na pilha da tela até ser fechado.
-  const conferirRecados = useCallback(async () => {
-    try {
-      const novos = await buscarRecados();
-      if (novos.length > 0) setRecados((atuais) => [...atuais, ...novos]);
-    } catch {
-      // Sem conexão os recados ficam no servidor e chegam na próxima conferência.
-    }
+  // Quem busca os recados é o código nativo, que também mostra a notificação do
+  // Android. Aqui chega o que foi buscado, uma vez só, e fica na tela até ser fechado.
+  useEffect(() => {
+    const ouvinte = acesso.addListener('recados', ({ mensagens }) => {
+      if (mensagens.length > 0) setRecados((atuais) => [...atuais, ...mensagens]);
+    });
+    return () => {
+      void ouvinte.then((o) => o.remove());
+    };
+  }, []);
+
+  const conferirRecados = useCallback(() => {
+    // Sem conexão os recados ficam no servidor e chegam na próxima conferência.
+    acesso.conferirRecados().catch(() => undefined);
   }, []);
 
   const atualizar = useCallback(async () => {
@@ -123,7 +128,7 @@ export function Mapa({
     const aoVoltar = () => {
       if (document.visibilityState !== 'visible') return;
       void atualizar();
-      void conferirRecados();
+      conferirRecados();
       void localizacao.diagnostico().then(({ ativo }) => setCompartilhando(ativo));
     };
     aoVoltar();
@@ -155,7 +160,7 @@ export function Mapa({
         ),
       aoSairAparelho: () => void atualizar(),
       aoTerminarPercurso: () => void atualizar(),
-      aoChegarRecado: () => void conferirRecados(),
+      aoChegarRecado: conferirRecados,
     });
 
     return () => {

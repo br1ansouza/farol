@@ -23,12 +23,21 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Convite: farol://entrar?servidor=...#chave. O conteúdo é tratado como dado não confiável. -->
+            <!-- Convite vindo da página do convite: farol://entrar?c=chave. O conteúdo é tratado como dado não confiável. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="farol" android:host="entrar" />
+            </intent-filter>
+
+            <!-- O link do convite (https://servidor/entrar#chave) abre direto no app quando o
+                 Android confirma, em /.well-known/assetlinks.json do servidor, que o link é dele. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="${hostDoConvite}" android:path="/entrar" />
             </intent-filter>
 
         </activity>
@@ -38,6 +47,12 @@
             android:name=".localizacao.ServicoDePercurso"
             android:exported="false"
             android:foregroundServiceType="location" />
+
+        <!-- Mantém a conexão que traz o recado na hora, com a tela bloqueada ou o app fechado. -->
+        <service
+            android:name=".recados.ServicoDeRecados"
+            android:exported="false"
+            android:foregroundServiceType="remoteMessaging" />
 
         <!-- Não exportado: outro app não consegue mandar posição ou atividade forjada.
              O sistema entrega o boot assim mesmo, e as demais ações chegam por
@@ -72,6 +87,9 @@
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <!-- Conexão aberta com o servidor, para o recado chegar na hora. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />

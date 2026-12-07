@@ -82,6 +82,16 @@ defmodule Farol.Mensagens do
     )
   end
 
+  @doc "Diz se há recado esperando o aparelho, sem marcar nada como entregue."
+  def ha_pendentes?(%Aparelho{id: id}) do
+    limite = DateTime.add(DateTime.utc_now(), -@validade_s, :second)
+
+    Repo.exists?(
+      from m in Mensagem,
+        where: m.para_id == ^id and is_nil(m.entregue_em) and m.inserted_at > ^limite
+    )
+  end
+
   @doc "Apaga recados já entregues e os que venceram sem ser buscados."
   def limpar_antigas(agora \\ DateTime.utc_now()) do
     limite = DateTime.add(agora, -@validade_s, :second)

@@ -84,6 +84,29 @@ object Api {
         }
     }
 
+    /**
+     * Abre o fluxo que avisa de recado novo, assinado pelo aparelho. A resposta fica
+     * aberta: quem chama lê linha a linha e fecha a conexão. Nulo fora de grupo.
+     */
+    fun fluxoAssinado(context: Context, caminho: String, esperaDeLeituraMs: Int): HttpURLConnection? {
+        val armazem = Armazem(context)
+        val servidor = armazem.urlDoServidor ?: return null
+        val aparelho = armazem.idDoAparelho ?: return null
+        val quando = (System.currentTimeMillis() / 1000).toString()
+        val texto = listOf("GET", caminho, quando, sha256("")).joinToString("\n")
+
+        return (URL(servidor + caminho).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15_000
+            readTimeout = esperaDeLeituraMs
+            instanceFollowRedirects = false
+            // Sem compressão: comprimido, o aviso poderia ficar retido até encher um bloco.
+            setRequestProperty("accept-encoding", "identity")
+            setRequestProperty("x-farol-aparelho", aparelho)
+            setRequestProperty("x-farol-quando", quando)
+            setRequestProperty("x-farol-assinatura", Credencial.assinar(texto))
+        }
+    }
+
     /** Só para criar grupo e entrar: quem ainda não tem credencial; para entrar, a chave do grupo vai no corpo. */
     fun aberta(servidor: String, caminho: String, corpo: String): Resposta =
         enviar(servidor, "POST", caminho, corpo, emptyMap())

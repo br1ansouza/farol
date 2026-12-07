@@ -15,6 +15,13 @@ defmodule FarolWeb.Router do
     |> put_resp_header("content-security-policy", "default-src 'none'; frame-ancestors 'none'")
   end
 
+  # Link do convite: a única página do servidor, que define os próprios cabeçalhos,
+  # e o arquivo que diz ao Android que esse link pertence ao app.
+  scope "/", FarolWeb do
+    get "/entrar", ConviteController, :show
+    get "/.well-known/assetlinks.json", ConviteController, :vinculos
+  end
+
   scope "/api", FarolWeb do
     pipe_through :api
 
@@ -51,6 +58,7 @@ defmodule FarolWeb.Router do
     get "/percursos/:id/tracado", PercursoController, :tracado
     post "/mensagens", MensagemController, :create
     get "/mensagens/pendentes", MensagemController, :pendentes
+    get "/mensagens/fluxo", MensagemController, :fluxo
     post "/socket", SocketController, :create
     get "/eventos", EventoController, :index
     post "/posicoes", PosicaoController, :create
