@@ -8,13 +8,13 @@ defmodule Farol.Localizacao.Estado do
   import Ecto.Query
 
   alias Farol.Acesso.Aparelho
-  alias Farol.Localizacao.Permanencia
+  alias Farol.Localizacao.{Avisos, Permanencia}
   alias Farol.Lugares
   alias Farol.Lugares.Lugar
   alias Farol.Repo
 
   @doc "Grava o estado se ele for mais novo que o que já existe e avisa o grupo."
-  def atualizar(aparelho_id, posicao) do
+  def atualizar(aparelho_id, posicao, agora \\ DateTime.utc_now()) do
     mudancas = [
       visto_em: posicao.registrada_em,
       ultima_lat: posicao.lat,
@@ -60,6 +60,7 @@ defmodule Farol.Localizacao.Estado do
         )
 
         Permanencia.conferir(aparelho, lugar, posicao.registrada_em)
+        Avisos.conferir(anterior, posicao, lugar, agora)
 
       _ ->
         :ok

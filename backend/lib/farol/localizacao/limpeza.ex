@@ -11,6 +11,7 @@ defmodule Farol.Localizacao.Limpeza do
   import Ecto.Query
 
   alias Farol.Acesso.{Aparelho, Evento, Grupo}
+  alias Farol.Banco
   alias Farol.Localizacao.Posicao
   alias Farol.Mensagens
   alias Farol.Percursos.Percurso
@@ -51,7 +52,9 @@ defmodule Farol.Localizacao.Limpeza do
           ultima_bateria: nil,
           lugar_id: nil,
           lugar_desde: nil,
-          permanencia_avisada_dias: 0
+          permanencia_avisada_dias: 0,
+          lugar_avisado_id: nil,
+          bateria_baixa_avisada: false
         ]
       )
 
@@ -95,6 +98,7 @@ defmodule Farol.Localizacao.Limpeza do
 
   @impl true
   def handle_info(:limpar, estado) do
+    Banco.preparar()
     removidas = executar()
     # Só contagens e tamanhos: nada de coordenada no log.
     Logger.info(

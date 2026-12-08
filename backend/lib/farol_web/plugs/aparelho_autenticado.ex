@@ -3,6 +3,10 @@ defmodule FarolWeb.Plugs.AparelhoAutenticado do
   Identifica o aparelho pela assinatura da requisição e o deixa em
   `conn.assigns.aparelho`. Tudo que vem depois parte dele, nunca de um
   identificador mandado pelo cliente.
+
+  Com `memoria: true`, o aparelho já identificado antes não é lido do banco de
+  novo, e o que fica em `conn.assigns.aparelho` traz só id, grupo e chave
+  pública.
   """
   import Plug.Conn
 
@@ -13,7 +17,7 @@ defmodule FarolWeb.Plugs.AparelhoAutenticado do
 
   def init(opcoes), do: opcoes
 
-  def call(conn, _opcoes) do
+  def call(conn, opcoes) do
     with [aparelho_id] <- get_req_header(conn, "x-farol-aparelho"),
          [quando] <- get_req_header(conn, "x-farol-quando"),
          [assinatura] <- get_req_header(conn, "x-farol-assinatura"),
@@ -24,7 +28,8 @@ defmodule FarolWeb.Plugs.AparelhoAutenticado do
              assinatura,
              conn.method,
              caminho(conn),
-             CorpoBruto.de(conn)
+             CorpoBruto.de(conn),
+             opcoes
            ) do
       conn
       |> assign(:aparelho, aparelho)

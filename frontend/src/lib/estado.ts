@@ -87,6 +87,16 @@ export function haQuantoTempo(desde: string, agora = Date.now()): string {
   return dias === 1 ? 'há 1 dia' : `há ${dias} dias`;
 }
 
+// Parado, o aparelho manda uma posição a cada 15 a 60 minutos, e o Android pode
+// atrasar o envio. Sem notícia por mais tempo que isto, a posição na tela já não
+// diz onde a pessoa está: celular desligado, sem rede ou com o app encerrado.
+const SEM_SINAL_MS = 3 * 60 * 60_000;
+
+/** O aparelho parou de dar notícia: o que se sabe dele é de horas atrás. */
+export function semSinal(estado: EstadoDoAparelho | null, agora = Date.now()): boolean {
+  return estado !== null && agora - new Date(estado.visto_em).getTime() > SEM_SINAL_MS;
+}
+
 /**
  * O que importa sobre um aparelho, em duas linhas: a velocidade se está em
  * movimento, ou onde está e há quanto tempo.
@@ -101,6 +111,14 @@ export function situacao(
   // Quem pausou não está "parado em casa": a última posição pode já não valer.
   if (pausado)
     return { titulo: 'Pausado', detalhe: `Última posição ${haQuanto(estado.visto_em, agora)}` };
+  // "Em Casa há 9 h" seria afirmar o que ninguém sabe mais.
+  if (semSinal(estado, agora)) {
+    const visto = haQuanto(estado.visto_em, agora);
+    return {
+      titulo: 'Sem sinal',
+      detalhe: estado.lugar ? `Visto em ${estado.lugar} ${visto}` : `Visto ${visto}`,
+    };
+  }
 
   const tempo = haQuantoTempo(estado.desde, agora);
   if (estado.estado === 'em_veiculo') {
@@ -124,5 +142,6 @@ export function descrever(
   const { titulo, detalhe } = situacao(estado, agora, pausado);
   if (!estado) return titulo;
   if (pausado) return `${titulo} · ${detalhe.toLocaleLowerCase('pt-BR')}`;
+  if (semSinal(estado, agora)) return `${titulo} · visto ${haQuanto(estado.visto_em, agora)}`;
   return estado.estado === 'em_veiculo' ? `${titulo} · em movimento` : `${titulo} ${detalhe}`;
 }

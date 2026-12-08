@@ -50,7 +50,7 @@ defmodule Farol.Localizacao do
 
     case Enum.max_by(novas, & &1.registrada_em, DateTime, fn -> nil end) do
       nil -> :ok
-      mais_recente -> Estado.atualizar(aparelho_id, mais_recente)
+      mais_recente -> Estado.atualizar(aparelho_id, mais_recente, agora)
     end
 
     for percurso <- Percursos.acompanhar(aparelho_id, novas) do

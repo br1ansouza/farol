@@ -9,6 +9,7 @@ defmodule Farol.Acesso do
   import Ecto.Query
 
   alias Farol.Acesso.{Aparelho, Assinatura, Evento, Grupo, Limite, Nome}
+  alias Farol.Memoria
   alias Farol.Repo
 
   @maximo_de_aparelhos 12
@@ -130,12 +131,16 @@ defmodule Farol.Acesso do
   Assinatura que confere, mas chegou fora do prazo ou repetida, devolve o
   motivo: o aparelho continua no grupo. Relógio de celular atrasa e a rede
   repete requisição sozinha; quem chama não pode tratar isso como remoção.
+
+  Com `memoria: true`, o aparelho que já foi identificado antes não é lido do
+  banco de novo, e o que volta traz só id, grupo e chave pública. Serve para a
+  rota que se repete o dia inteiro e não precisa de mais que isso.
   """
-  def autenticar(aparelho_id, quando, assinatura, metodo, caminho, corpo) do
+  def autenticar(aparelho_id, quando, assinatura, metodo, caminho, corpo, opcoes \\ []) do
     with {:ok, aparelho_id} <- Ecto.UUID.cast(aparelho_id),
          {segundos, ""} <- Integer.parse(quando),
          {:ok, assinatura_bruta} <- Base.decode64(assinatura),
-         %Aparelho{} = aparelho <- Repo.get(Aparelho, aparelho_id),
+         %Aparelho{} = aparelho <- buscar_aparelho(aparelho_id, opcoes[:memoria] == true),
          texto = Assinatura.texto_assinado(metodo, caminho, quando, corpo),
          true <- Assinatura.confere?(aparelho.chave_publica, texto, assinatura_bruta),
          {:ok, identificador} <- Assinatura.identificador(assinatura_bruta),
@@ -146,6 +151,19 @@ defmodule Farol.Acesso do
       {:error, motivo} when motivo in [:fora_do_prazo, :repetida] -> {:error, motivo}
       _ -> :error
     end
+  end
+
+  defp buscar_aparelho(id, false), do: Repo.get(Aparelho, id)
+
+  defp buscar_aparelho(id, true) do
+    Memoria.aparelho(id) || guardar(Repo.get(Aparelho, id))
+  end
+
+  defp guardar(nil), do: nil
+
+  defp guardar(%Aparelho{} = aparelho) do
+    Memoria.guardar_aparelho(aparelho)
+    aparelho
   end
 
   defp no_prazo(segundos) do
@@ -207,6 +225,7 @@ defmodule Farol.Acesso do
     with {:ok, alvo_id} <- Ecto.UUID.cast(alvo_id),
          %Aparelho{} = alvo <- Repo.get_by(Aparelho, id: alvo_id, grupo_id: autor.grupo_id) do
       {:ok, _} = Repo.transaction(fn -> apagar_aparelho(autor, alvo) end)
+      Memoria.esquecer_aparelho(alvo.id)
 
       # Derruba na hora o socket do aparelho removido, se estiver aberto.
       Phoenix.PubSub.broadcast(Farol.PubSub, "aparelho:#{alvo.id}", %Phoenix.Socket.Broadcast{

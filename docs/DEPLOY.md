@@ -19,20 +19,56 @@ na fila do aparelho e sobem quando ele responde.
 
 ### Passo a passo
 
-1. **Neon:** criar o projeto na região Ohio e pegar a string de conexão **direta** (não a de
-   pool: a migração usa trava de sessão). Trocar o esquema para `ecto://` e tirar os
-   parâmetros depois do `?`. A migração cria a extensão `postgis` sozinha.
+1. **Neon:** criar o projeto na região Ohio e pegar as duas strings de conexão: a **com
+   pooler** (host com `-pooler`), que o servidor usa, e a **direta**, que só a migração usa.
+   Nas duas, trocar o esquema para `ecto://` e tirar os parâmetros depois do `?`. A migração
+   cria a extensão `postgis` sozinha. No compute, fixar o tamanho em 0,25 CU (mínimo e
+   máximo): o plano gratuito escala até 2 CU, e um pico gasta a cota oito vezes mais rápido.
 2. **Render:** criar o serviço pelo Blueprint (`render.yaml`) ou pela API. Pela API,
    `generateValue` não existe: `SECRET_KEY_BASE` é gerado na máquina e enviado junto.
-3. Preencher `DATABASE_URL` (do Neon) e `PHX_HOST` com o domínio que o Render deu, sem
-   `https://`. O nome `farol-api` já existia; o serviço ficou em
-   `farol-api-vtcz.onrender.com`.
-4. Depois do primeiro deploy, conferir `https://farol-api-vtcz.onrender.com/api/saude`.
+3. Preencher `DATABASE_URL` (a com pooler), `DATABASE_URL_DIRETA` (a direta) e `PHX_HOST`
+   com o domínio que o Render deu, sem `https://`. O nome `farol-api` já existia; o serviço
+   ficou em `farol-api-vtcz.onrender.com`.
+4. Depois do primeiro deploy, conferir `https://farol-api-vtcz.onrender.com/api/saude`. A
+   rota diz só que o servidor está de pé. Se a migração falhar, o servidor nem sobe; para
+   ver o banco respondendo, crie um grupo pelo app.
 5. O app já sai montado apontando para esse endereço (`PUBLIC_API_URL`, lido na montagem em
    `frontend/rsbuild.config.ts`). **Criar um grupo** não pede segredo: gera a chave do grupo.
 
-O serviço acompanha a branch `main`. Se o deploy automático não disparar depois de um
-merge, usar **Manual Deploy** no painel.
+O serviço acompanha a branch `main` e só publica depois que os checks do GitHub passam no
+commit: em **Settings > Auto-Deploy**, escolher **After CI Checks Pass** (no Blueprint,
+`autoDeployTrigger: checksPass`). Se o deploy automático não disparar depois de um merge,
+usar **Manual Deploy** no painel, com o CI já verde.
+
+O APK segue a mesma regra: o workflow `APK` roda quando o `CI` termina com sucesso em um
+push na `main`. O disparo manual dele confere antes se todos os checks do commit passaram.
+
+### Cota do Neon
+
+O plano gratuito dá 100 CU-horas por projeto por mês e suspende o banco depois de cinco
+minutos sem consulta. A 0,25 CU, são cerca de 13 horas ligado por dia. Ligado o dia inteiro,
+a cota acaba em uns 17 dias e o banco fica suspenso até o mês seguinte.
+
+O que o servidor faz para o banco conseguir dormir:
+
+- `/api/saude` não consulta o banco. O Render chama essa rota a cada cinco segundos.
+- O fluxo de recados, que cada aparelho reabre a cada 14 minutos, identifica o aparelho e
+  responde "há recado pendente?" pelo que está em memória.
+- As conexões paradas não mandam sinal ao banco (`idle_interval` de seis horas, em
+  `config/runtime.exs`). O padrão é um sinal por segundo em cada conexão.
+- Depois de quatro minutos sem consulta, a requisição seguinte testa cada conexão antes de
+  usá-la (`Farol.Banco`): a que o Neon derrubou ao suspender é refeita ali.
+
+Para conferir, no painel do Neon, em **Monitoring**, o gráfico de compute tem que mostrar
+períodos suspensos, principalmente de madrugada. Se ele ficar ligado direto, procure nos
+logs do Render por `Postgrex.Protocol` seguido de `disconnected`: linhas assim a cada cinco
+ou seis minutos indicam que o Neon fecha as conexões ao suspender e o servidor as reabre na
+hora, acordando o banco de novo. Nesse caso o pool precisa passar a abrir conexão só quando
+há consulta, o que ainda não está feito.
+
+Qualquer rota sem credencial que consulta o banco (entrar, criar grupo, assinatura inválida
+de um identificador bem formado) acorda o banco. Um estranho insistente consegue gastar a
+cota; os limites por origem reduzem isso, não impedem.
 
 Conferir no ar se o limite de tentativas enxerga o endereço de quem chama: dez entradas
 erradas seguidas do mesmo aparelho devem responder 429. Se não responderem, o proxy do
@@ -58,12 +94,13 @@ docker build -t farol backend
 
 | Variável | Obrigatória | Para quê |
 |---|---|---|
-| `DATABASE_URL` | sim | `ecto://usuario:senha@host/banco`, em um Postgres com a extensão PostGIS disponível |
+| `DATABASE_URL` | sim | `ecto://usuario:senha@host/banco`, em um Postgres com a extensão PostGIS disponível. Pode ser a de um pooler em modo transação (PgBouncer) |
+| `DATABASE_URL_DIRETA` | não | Conexão direta, usada só pela migração. Necessária quando `DATABASE_URL` aponta para um pooler |
 | `SECRET_KEY_BASE` | sim | Gere com `mix phx.gen.secret` |
 | `PHX_HOST` | sim | Domínio público do servidor |
 | `PORT` | não | Padrão 4000 |
 | `DATABASE_SSL` | não | `true` quando o banco exige TLS |
-| `POOL_SIZE` | não | Padrão 10 |
+| `POOL_SIZE` | não | Padrão 10. Com banco que dorme, 3: cada conexão é testada depois de um tempo parado |
 | `HISTORICO_DIAS` | não | Dias de histórico guardados. Padrão 10, mínimo 7 |
 | `PROXY_CONFIAVEL` | não | `true` só quando há um proxy na frente que define `x-forwarded-for`. Sem proxy, deixe desligado: o cabeçalho seria aceito de qualquer um |
 
@@ -80,7 +117,8 @@ porta do servidor ficar aberta direto, qualquer um manda o `x-forwarded-for` que
 A migração cria a extensão `postgis`; o usuário do banco precisa poder criá-la (ou ela já
 precisa existir).
 
-`GET /api/saude` responde `{"status":"ok"}` quando o servidor alcança o banco.
+`GET /api/saude` responde `{"status":"ok"}` quando o servidor está de pé. Ela não consulta o
+banco.
 
 ## Depois de subir
 

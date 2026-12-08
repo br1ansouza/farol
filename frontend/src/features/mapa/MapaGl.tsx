@@ -5,11 +5,14 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Avatar } from '@/components/Avatar';
+import { semSinal } from '@/lib/estado';
 import type { Aparelho } from '@/lib/grupo';
 import { desenhar, FONTE_DE_LUGARES, FONTE_DO_TRACADO, mapa } from '@/lib/mapa';
 
 interface Props {
   aparelhos: Aparelho[];
+  /** O relógio da tela: decide quem está sem dar notícia há horas. */
+  agora: number;
   selecionado: string | null;
   /** Altura da folha que cobre a base do mapa: o centro útil fica acima dela. */
   margemInferior: number;
@@ -105,7 +108,7 @@ function adicionarCamadas(instancia: Instancia) {
   desenhar();
 }
 
-export function MapaGl({ aparelhos, selecionado, margemInferior, aoEscolher }: Props) {
+export function MapaGl({ aparelhos, agora, selecionado, margemInferior, aoEscolher }: Props) {
   const recipiente = useRef<HTMLDivElement>(null);
   const instancia = useRef<Instancia | null>(null);
   const marcadores = useRef(new Map<string, Marker>());
@@ -229,8 +232,10 @@ export function MapaGl({ aparelhos, selecionado, margemInferior, aoEscolher }: P
                 type="button"
                 aria-label={aparelho.nome}
                 aria-pressed={aparelho.id === selecionado}
+                // Sem sinal há horas: o marcador esmaece, porque a posição pode não valer mais.
+                data-sem-sinal={semSinal(aparelho.estado, agora) || undefined}
                 onClick={() => aoEscolher(aparelho.id)}
-                className="marcador flex rounded-full bg-bg p-0.5 shadow-lg ring-1 ring-ink-faint transition-transform duration-150 aria-pressed:scale-125 aria-pressed:ring-2 aria-pressed:ring-ink"
+                className="marcador flex rounded-full bg-bg p-0.5 shadow-lg ring-1 ring-ink-faint transition-transform duration-150 aria-pressed:scale-125 aria-pressed:ring-2 aria-pressed:ring-ink data-sem-sinal:opacity-50 data-sem-sinal:grayscale"
               >
                 <Avatar
                   aparelhoId={aparelho.id}

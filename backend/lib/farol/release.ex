@@ -7,6 +7,7 @@ defmodule Farol.Release do
 
   def migrate do
     load_app()
+    usar_conexao_direta()
 
     for repo <- repos() do
       {:ok, _, _} = Ecto.Migrator.with_repo(repo, &Ecto.Migrator.run(&1, :up, all: true))
@@ -15,7 +16,23 @@ defmodule Farol.Release do
 
   def rollback(repo, version) do
     load_app()
+    usar_conexao_direta()
     {:ok, _, _} = Ecto.Migrator.with_repo(repo, &Ecto.Migrator.run(&1, :down, to: version))
+  end
+
+  # O servidor pode falar com o banco por um pooler; a migração, não: ela segura
+  # trava e cria extensão, e para isso usa a conexão direta, se houver uma.
+  defp usar_conexao_direta do
+    url = Application.get_env(@app, :database_url_direta)
+
+    if is_binary(url) and url != "" do
+      for repo <- repos() do
+        opcoes = Application.get_env(@app, repo, [])
+        Application.put_env(@app, repo, Keyword.put(opcoes, :url, url))
+      end
+    end
+
+    :ok
   end
 
   defp repos do

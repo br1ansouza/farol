@@ -7,6 +7,7 @@ defmodule Farol.Mensagens do
   import Ecto.Query
 
   alias Farol.Acesso.{Aparelho, Limite}
+  alias Farol.Memoria
   alias Farol.Mensagens.Mensagem
   alias Farol.Repo
 
@@ -33,8 +34,7 @@ defmodule Farol.Mensagens do
           texto: texto
         })
 
-      # Só um aviso de que há recado: o conteúdo o destinatário busca assinando a requisição.
-      FarolWeb.Endpoint.broadcast("caixa:#{para.id}", "mensagem", %{})
+      avisar(para.id)
       {:ok, mensagem}
     else
       {:error, :muitas_tentativas} = erro -> erro
@@ -45,11 +45,52 @@ defmodule Farol.Mensagens do
   end
 
   @doc """
+  Avisa o aparelho de que há recado para ele. Só o aviso: o conteúdo o
+  destinatário busca assinando a requisição.
+  """
+  def avisar(para_id) do
+    Memoria.marcar_recado(para_id)
+    FarolWeb.Endpoint.broadcast("caixa:#{para_id}", "mensagem", %{})
+  end
+
+  @doc """
+  Aviso gerado pelo servidor sobre um aparelho ("chegou em Casa"), entregue pelo
+  caminho dos recados aos outros aparelhos do grupo. Com
+  `incluir_o_proprio: true`, vai para ele também.
+  """
+  def avisar_grupo(%Aparelho{} = sobre, texto, opcoes \\ []) do
+    do_grupo = Repo.all(from a in Aparelho, where: a.grupo_id == ^sobre.grupo_id, select: a.id)
+    destinos = if opcoes[:incluir_o_proprio], do: do_grupo, else: List.delete(do_grupo, sobre.id)
+    agora = DateTime.utc_now()
+
+    Repo.insert_all(
+      Mensagem,
+      Enum.map(destinos, fn para_id ->
+        %{
+          id: Ecto.UUID.generate(),
+          grupo_id: sobre.grupo_id,
+          de_id: sobre.id,
+          para_id: para_id,
+          texto: texto,
+          automatica: true,
+          inserted_at: agora
+        }
+      end)
+    )
+
+    Enum.each(destinos, &avisar/1)
+  end
+
+  @doc """
   Entrega ao aparelho os recados que ainda não buscou e marca como entregues:
   cada recado aparece uma vez só, no app aberto ou na notificação.
   """
   def buscar_pendentes(%Aparelho{id: id}) do
     limite = DateTime.add(DateTime.utc_now(), -@validade_s, :second)
+
+    # Esquece antes de buscar e só guarda "nada pendente" depois: recado que chegar
+    # no meio da busca marca de novo, e uma falha aqui não deixa resposta errada.
+    Memoria.esquecer_recado(id)
 
     {_, entregues} =
       Repo.update_all(
@@ -59,6 +100,8 @@ defmodule Farol.Mensagens do
         ),
         set: [entregue_em: DateTime.utc_now()]
       )
+
+    Memoria.lembrar_recado(id, false)
 
     nomes =
       Repo.all(
@@ -82,8 +125,27 @@ defmodule Farol.Mensagens do
     )
   end
 
-  @doc "Diz se há recado esperando o aparelho, sem marcar nada como entregue."
+  @doc """
+  Diz se há recado esperando o aparelho, sem marcar nada como entregue.
+
+  O fluxo de recados pergunta isso a cada reabertura. A resposta fica em
+  memória; o banco só é consultado quando ela ainda não existe, como logo
+  depois de o servidor subir.
+  """
   def ha_pendentes?(%Aparelho{id: id}) do
+    case Memoria.recado_pendente(id) do
+      nil ->
+        pendente = ha_pendentes_no_banco?(id)
+        Memoria.lembrar_recado(id, pendente)
+        # Recado que chegou durante a consulta já está marcado.
+        pendente or Memoria.recado_pendente(id) == true
+
+      pendente ->
+        pendente
+    end
+  end
+
+  defp ha_pendentes_no_banco?(id) do
     limite = DateTime.add(DateTime.utc_now(), -@validade_s, :second)
 
     Repo.exists?(

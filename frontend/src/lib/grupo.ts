@@ -1,4 +1,5 @@
 import { api } from './acesso';
+import { criarMemoria } from './memoria';
 
 export type EstadoDeMovimento = 'parado' | 'andando' | 'em_veiculo';
 
@@ -49,27 +50,48 @@ export interface Evento {
 }
 
 const CACHE = 'farol:grupo';
+const CACHE_DE_LUGARES = 'farol:lugares';
+const CACHE_DE_PERCURSOS = 'farol:percursos';
 
-// Último estado conhecido (nomes e última posição de cada aparelho), para o app
-// abrir mostrando algo na hora. Fica no armazenamento privado da WebView e é
-// apagado ao sair do grupo. Credencial nenhuma passa por aqui.
-export function grupoEmCache(): Grupo | null {
+// Último estado conhecido (nomes e última posição de cada aparelho, lugares e o
+// resumo dos percursos), para o app abrir mostrando algo na hora, sem esperar o
+// servidor. Fica no armazenamento privado da WebView e é apagado ao sair do
+// grupo. Credencial nenhuma passa por aqui.
+function ler<T>(chave: string): T | null {
   try {
-    const texto = localStorage.getItem(CACHE);
-    return texto ? (JSON.parse(texto) as Grupo) : null;
+    const texto = localStorage.getItem(chave);
+    return texto ? (JSON.parse(texto) as T) : null;
   } catch {
     return null;
   }
 }
 
-export function limparCache() {
-  localStorage.removeItem(CACHE);
+function gravar<T>(chave: string, valor: T): T {
+  try {
+    localStorage.setItem(chave, JSON.stringify(valor));
+  } catch {
+    // Sem espaço ou sem armazenamento: o app só abre sem o que estava guardado.
+  }
+  return valor;
 }
 
-export function guardar(grupo: Grupo): Grupo {
-  localStorage.setItem(CACHE, JSON.stringify(grupo));
-  return grupo;
+export const grupoEmCache = () => ler<Grupo>(CACHE);
+export const lugaresEmCache = () => ler<Lugar[]>(CACHE_DE_LUGARES) ?? [];
+export const percursosEmCache = () => ler<Percurso[]>(CACHE_DE_PERCURSOS) ?? [];
+
+// Só em memória, até o app fechar. O traçado de um percurso concluído não muda
+// mais. O histórico de um dia que já acabou quase não muda: só se um aparelho
+// que estava sem rede enviar depois o que tinha na fila, e por isso vence logo.
+const tracados = criarMemoria<[number, number][]>(30);
+const historicos = criarMemoria<Historico>(20, 10 * 60_000);
+
+export function limparCache() {
+  for (const chave of [CACHE, CACHE_DE_LUGARES, CACHE_DE_PERCURSOS]) localStorage.removeItem(chave);
+  tracados.limpar();
+  historicos.limpar();
 }
+
+export const guardar = (grupo: Grupo) => gravar(CACHE, grupo);
 
 export const buscarGrupo = async () => guardar(await api<Grupo>('GET', '/api/grupo'));
 export const trancar = async () => guardar(await api<Grupo>('POST', '/api/grupo/trancar'));
@@ -84,7 +106,7 @@ export const informarCompartilhamento = (ativo: boolean) =>
   api<{ pausado: boolean }>('PUT', '/api/perfil/compartilhamento', { ativo });
 export const removerFoto = () => api<void>('DELETE', '/api/perfil/foto');
 export const buscarLugares = async () =>
-  (await api<{ lugares: Lugar[] }>('GET', '/api/lugares')).lugares;
+  gravar(CACHE_DE_LUGARES, (await api<{ lugares: Lugar[] }>('GET', '/api/lugares')).lugares);
 export const criarLugar = (lugar: Omit<Lugar, 'id'>) => api<Lugar>('POST', '/api/lugares', lugar);
 export const atualizarLugar = (id: string, lugar: Omit<Lugar, 'id'>) =>
   api<Lugar>('PUT', `/api/lugares/${id}`, lugar);
@@ -104,16 +126,43 @@ export interface Percurso {
 }
 
 export const buscarPercursos = async () =>
-  (await api<{ percursos: Percurso[] }>('GET', '/api/percursos')).percursos;
-export const buscarTracado = async (id: string) =>
-  (await api<{ pontos: [number, number][] }>('GET', `/api/percursos/${id}/tracado`)).pontos;
+  gravar(
+    CACHE_DE_PERCURSOS,
+    (await api<{ percursos: Percurso[] }>('GET', '/api/percursos')).percursos,
+  );
+
+export async function buscarTracado(id: string): Promise<[number, number][]> {
+  const guardado = tracados.ler(id);
+  if (guardado) return guardado;
+
+  const { pontos } = await api<{ pontos: [number, number][] }>(
+    'GET',
+    `/api/percursos/${id}/tracado`,
+  );
+  return tracados.gravar(id, pontos);
+}
+
 export type PercursoDoDia = Omit<Percurso, 'aparelho' | 'aparelho_id'>;
 
-export const buscarHistorico = (aparelhoId: string, de: Date, ate: Date) =>
-  api<{ pontos: [number, number][]; percursos: PercursoDoDia[]; dias: number }>(
+export interface Historico {
+  pontos: [number, number][];
+  percursos: PercursoDoDia[];
+  dias: number;
+}
+
+export async function buscarHistorico(aparelhoId: string, de: Date, ate: Date): Promise<Historico> {
+  // O dia de hoje ainda está acontecendo: esse é sempre buscado de novo.
+  const fechado = ate.getTime() <= Date.now();
+  const chave = `${aparelhoId}|${de.toISOString()}|${ate.toISOString()}`;
+  const guardado = fechado ? historicos.ler(chave) : undefined;
+  if (guardado) return guardado;
+
+  const historico = await api<Historico>(
     'GET',
     `/api/aparelhos/${aparelhoId}/historico?de=${encodeURIComponent(de.toISOString())}&ate=${encodeURIComponent(ate.toISOString())}`,
   );
+  return fechado ? historicos.gravar(chave, historico) : historico;
+}
 export interface Recado {
   id: string;
   de_id: string;

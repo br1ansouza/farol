@@ -7,12 +7,15 @@ defmodule Farol.Application do
 
   @impl true
   def start(_type, _args) do
+    Farol.Banco.iniciar()
+
     children = [
       FarolWeb.Telemetry,
       Farol.Repo,
       {DNSCluster, query: Application.get_env(:farol, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Farol.PubSub},
       Farol.Acesso.Limite,
+      Farol.Memoria,
       FarolWeb.Endpoint
     ]
 
