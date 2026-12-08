@@ -60,6 +60,7 @@ defmodule Farol.AvisosTest do
   } do
     enviar(dono, @na_rua, %{"estado" => "em_veiculo", "velocidade_ms" => 12.0})
     enviar(dono, @na_rua, %{"estado" => "em_veiculo", "velocidade_ms" => 14.0})
+
     assert [%{texto: "saiu de Casa", automatica: true, de: "Primeiro"}] =
              Mensagens.buscar_pendentes(outro)
 
