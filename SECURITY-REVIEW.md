@@ -44,8 +44,13 @@ alinhado ao limite do corpo da requisição; resposta de erro sem criar átomo e
 - **Um nó só.** Limites de tentativa e controle de repetição ficam em memória: reiniciar o
   servidor zera os contadores e assinaturas dos últimos dois minutos voltam a valer.
 - **Aparelho sem bloqueio de tela** abre o app direto: não há PIN próprio.
-- **Cache local.** A interface guarda o último estado do grupo no armazenamento privado da
-  WebView para abrir sem espera. Sai ao deixar o grupo.
+- **Cache local.** A interface guarda o último estado do grupo, os lugares (com a coordenada
+  de casa e de trabalho) e o resumo dos percursos no armazenamento privado da WebView para
+  abrir sem espera. Sai ao deixar o grupo.
+- **Aparelho em memória no servidor.** O fluxo de recados identifica o aparelho pelo que
+  está em memória (id, grupo e chave pública), por até seis horas. A remoção apaga a entrada
+  na hora; se uma remoção coincidir com a leitura do banco, o removido ainda consegue abrir
+  o fluxo até a entrada vencer. O fluxo só diz "há recado", e recado para ele não existe mais.
 
 ## O que foi conferido e estava certo
 
@@ -90,10 +95,10 @@ Nenhum achado crítico ou alto. O isolamento entre grupos continuou de pé.
 | S1 | Média | Assinatura válida, mas fora do prazo ou repetida, respondia 401, e o app trata 401 como "fui removido": apaga a credencial e sai do grupo sem volta. Bastava o relógio do aparelho errar mais de dois minutos, ou a rede reenviar sozinha uma requisição que o servidor já tinha atendido | Corrigido no servidor: 400 e 409. 401 ficou só para aparelho desconhecido e assinatura que não confere |
 | S2 | Baixa | Grupo de onde todos saíram ficava no banco para sempre, com os lugares (coordenada de casa e de trabalho) | Corrigido: o grupo é apagado quando sai o último aparelho; a limpeza diária apaga os que já estavam órfãos |
 | S3 | Baixa | Erlang/OTP 29.1.2 e Elixir 1.20.4 estavam uma versão atrás das correções de segurança (29.1.3, 1.20.5) | Atualizado, com a imagem base Debian. Nenhuma das falhas corrigidas era alcançável de fora neste servidor |
-| S4 | Média | A `main` aceita merge sem esperar os checks: o PR #34 entrou com o CI rodando, e o job `build` terminou em falha. É da `main` que saem o deploy e o APK assinado | Aberto: exige mudar a regra da branch no GitHub |
+| S4 | Média | A `main` aceita merge sem esperar os checks: o PR #34 entrou com o CI rodando, e o job `build` terminou em falha. É da `main` que saem o deploy e o APK assinado | Em parte: o APK e o deploy agora esperam o CI passar na `main`. A regra da branch continua aberta, então um merge com CI quebrado ainda entra, só não é publicado |
 | S5 | Média | Alertas e atualizações de segurança do Dependabot desligados: aviso novo só aparece no próximo push | Aberto: configuração do repositório |
 | S6 | Média | No Render, o último salto de `x-forwarded-for` pode ser um endereço compartilhado por muita gente. Se for, a cota por origem vale para todos juntos: dez chaves erradas de um estranho travam a entrada dos outros | A conferir no ar, ver `docs/DEPLOY.md` |
-| S7 | Baixa | Rotas sem credencial consultam o banco sem limite: `/api/saude` e qualquer requisição com assinatura inválida de um identificador bem formado | Aberto |
+| S7 | Baixa | Rotas sem credencial consultam o banco sem limite: `/api/saude` e qualquer requisição com assinatura inválida de um identificador bem formado | Em parte: `/api/saude` não consulta mais o banco. A assinatura inválida continua consultando; com o banco em plano que cobra por hora ligado, isso também gasta a cota |
 | S8 | Baixa | O contador global de entrada (M3) ainda enche com cerca de vinte endereços mandando chave bem formada e errada. A chave tem 256 bits: o contador não protege nada que o limite por origem já não proteja | Aberto |
 
 S1 não foi reproduzido em aparelho: saiu da leitura do servidor e do código Kotlin. O

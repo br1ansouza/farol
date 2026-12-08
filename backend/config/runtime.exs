@@ -37,12 +37,20 @@ if config_env() == :prod do
 
   config :farol, proxy_confiavel: System.get_env("PROXY_CONFIAVEL") in ~w(true 1)
 
+  # Só a migração usa esta, quando existe: `DATABASE_URL` pode apontar para um
+  # pooler (PgBouncer), e a migração precisa da conexão direta.
+  config :farol, database_url_direta: System.get_env("DATABASE_URL_DIRETA")
+
   config :farol, Farol.Repo,
     ssl: System.get_env("DATABASE_SSL") in ~w(true 1),
     url: database_url,
     pool_size: String.to_integer(System.get_env("POOL_SIZE") || "10"),
-    # For machines with several cores, consider starting multiple pools of `pool_size`
-    # pool_count: 4,
+    # O padrão é mandar um sinal por segundo em cada conexão parada. Num banco que
+    # dorme sem uso e cobra por hora acordado, isso o mantém ligado o dia inteiro.
+    # Conexão que o banco fecha é percebida na hora, sem depender do sinal.
+    idle_interval: :timer.hours(6),
+    # Um pooler em modo transação não guarda consulta preparada entre requisições.
+    prepare: :unnamed,
     socket_options: maybe_ipv6
 
   # The secret key base is used to sign/encrypt cookies and other secrets.

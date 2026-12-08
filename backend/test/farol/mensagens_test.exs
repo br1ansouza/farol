@@ -69,4 +69,15 @@ defmodule Farol.MensagensTest do
     assert Mensagens.limpar_antigas(amanha) == 1
     assert Mensagens.buscar_pendentes(para) == []
   end
+
+  test "saber se há recado pendente acompanha o envio e a busca", %{de: de, para: para} do
+    refute Mensagens.ha_pendentes?(para)
+
+    {:ok, _} = Mensagens.enviar(de, para.id, "oi")
+    assert Mensagens.ha_pendentes?(para)
+    refute Mensagens.ha_pendentes?(de)
+
+    [_] = Mensagens.buscar_pendentes(para)
+    refute Mensagens.ha_pendentes?(para)
+  end
 end

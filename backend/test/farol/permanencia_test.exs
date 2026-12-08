@@ -58,6 +58,9 @@ defmodule Farol.PermanenciaTest do
     {:ok, _} = Localizacao.registrar_lote(dono.id, [posicao(-30.5)])
     {:ok, _} = Localizacao.registrar_lote(dono.id, [posicao(-30.5)])
 
+    # O aviso automático conta como recado esperando, para o fluxo avisar o aparelho.
+    assert Mensagens.ha_pendentes?(outro)
+
     assert [%{texto: "não sai de Casa há 7 dias", automatica: true, de: "Primeiro"}] =
              Mensagens.buscar_pendentes(outro)
 
