@@ -246,6 +246,7 @@ export function Mapa({
     <main className="relative h-dvh overflow-hidden">
       <MapaGl
         aparelhos={aparelhos}
+        agora={agora}
         selecionado={selecionado}
         margemInferior={alturaDaFolhaPx}
         aoEscolher={(id) => {

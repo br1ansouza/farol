@@ -18,11 +18,13 @@ Não está na Play Store e não tem cadastro aberto. O APK sai deste repositóri
 - Percursos detectados sem ninguém apertar iniciar: origem, destino, duração, distância, velocidade média e máxima, com o traçado no mapa.
 - Histórico por dia, até dez dias. O servidor apaga o que passa disso.
 - Recados curtos entre aparelhos do grupo, que chegam em segundos mesmo com a tela bloqueada.
+- Avisos ao grupo quando alguém chega a um lugar ou sai dele, e quando a bateria de alguém cai a 10%.
+- Quem fica mais de três horas sem dar notícia aparece como "Sem sinal", em vez de continuar parado no último lugar.
 - Nome e foto por aparelho, e atualização pelo próprio app.
 
 Não tem anúncio, analytics nem serviço de push de terceiros.
 
-O app mostra três notificações: o recado de alguém do grupo; a do percurso em andamento, que o Android exige enquanto o GPS está ligado; e uma fixa e silenciosa, que mantém aberta a conexão por onde os recados chegam. Essa conexão gasta um pouco de bateria. Foi a troca que fiz pra não usar o push do Google.
+O app mostra quatro tipos de notificação: o recado de alguém do grupo; os avisos de chegada, saída e bateria, num canal próprio que dá pra desligar nas configurações do Android; a do percurso em andamento, que o Android exige enquanto o GPS está ligado; e uma fixa e silenciosa, que mantém aberta a conexão por onde recados e avisos chegam. Essa conexão gasta um pouco de bateria. Foi a troca que fiz pra não usar o push do Google.
 
 ## Como funciona
 
@@ -68,6 +70,16 @@ Criar um grupo pede só um nome. Há uma cota diária de grupos novos, por orige
 ### Percursos
 
 O servidor decide o início e o fim de cada percurso pelas posições que recebe. Distância e traçado são calculados no PostGIS. A velocidade máxima vem de uma janela de três leituras, pra que um pico isolado do GPS não entre como máxima. Deslocamento com menos de 500 m ou abaixo de 24 km/h não conta como percurso.
+
+### Avisos
+
+O servidor confere cada posição que chega e avisa os outros aparelhos do grupo, pelo mesmo caminho dos recados:
+
+- **Chegou a um lugar:** a posição cai dentro dele com o aparelho parado ou devagar. Passar de carro em frente não conta.
+- **Saiu de um lugar:** a posição cai fora e o aparelho está em movimento. Uma leitura ruim de quem continua parado não conta.
+- **Bateria:** uma vez quando cai a 10%, e de novo só depois de passar de 20%.
+
+Posição que ficou na fila do aparelho e subiu mais de 15 minutos depois não gera aviso. Como o servidor só confere quando recebe posição, ele não tem como avisar que alguém sumiu: o "Sem sinal" é calculado no app, pela hora da última notícia.
 
 ### Foto
 

@@ -13,7 +13,6 @@ defmodule Farol.Localizacao.Permanencia do
   alias Farol.Acesso.Aparelho
   alias Farol.Lugares.Lugar
   alias Farol.Mensagens
-  alias Farol.Mensagens.Mensagem
   alias Farol.Repo
 
   @marcos_em_dias [7, 14, 30]
@@ -26,7 +25,9 @@ defmodule Farol.Localizacao.Permanencia do
     marco = @marcos_em_dias |> Enum.filter(&(&1 <= dias)) |> List.last()
 
     if marco && marco > aparelho.permanencia_avisada_dias && marcar(aparelho.id, marco) do
-      avisar(aparelho, "não sai de #{lugar.nome} há #{marco} dias")
+      texto = "não sai de #{lugar.nome} há #{marco} dias"
+      # Vai para todos do grupo, inclusive o próprio aparelho.
+      Mensagens.avisar_grupo(aparelho, texto, incluir_o_proprio: true)
     end
 
     :ok
@@ -41,28 +42,5 @@ defmodule Farol.Localizacao.Permanencia do
       )
 
     quantos == 1
-  end
-
-  # Vai para todos do grupo, inclusive o próprio aparelho, pelo caminho dos recados.
-  defp avisar(aparelho, texto) do
-    destinos = Repo.all(from a in Aparelho, where: a.grupo_id == ^aparelho.grupo_id, select: a.id)
-    agora = DateTime.utc_now()
-
-    Repo.insert_all(
-      Mensagem,
-      Enum.map(destinos, fn para_id ->
-        %{
-          id: Ecto.UUID.generate(),
-          grupo_id: aparelho.grupo_id,
-          de_id: aparelho.id,
-          para_id: para_id,
-          texto: texto,
-          automatica: true,
-          inserted_at: agora
-        }
-      end)
-    )
-
-    Enum.each(destinos, &Mensagens.avisar/1)
   end
 end

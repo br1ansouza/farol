@@ -41,6 +41,11 @@ object Recados {
     // estiver na tela. A importância de um canal já criado não pode ser mudada.
     private const val CANAL = "recados_na_hora"
     private const val CANAL_ANTIGO = "recados"
+
+    // Avisos gerados pelo servidor ("chegou em Casa", "está com 9% de bateria") ficam
+    // em um canal próprio, de importância normal: não sobem por cima da tela, e quem
+    // não quiser recebê-los desliga só este canal nas configurações do Android.
+    private const val CANAL_DE_AVISOS = "avisos_do_grupo"
     private const val TRABALHO = "conferencia_de_recados"
     private const val INTERVALO_MIN = 15L
 
@@ -96,16 +101,26 @@ object Recados {
             if (notifica) {
                 for (indice in 0 until recados.length()) {
                     val recado = recados.getJSONObject(indice)
-                    mostrar(context, recado.getString("id"), recado.optString("de", "Farol"), recado.getString("texto"))
+                    mostrar(
+                        context,
+                        recado.getString("id"),
+                        recado.optString("de", "Farol"),
+                        recado.getString("texto"),
+                        recado.optBoolean("automatica", false),
+                    )
                 }
                 armazem.contar(Contador.RECADOS_NOTIFICADOS, recados.length())
             }
-            Vibracao.aoReceber(context)
+            // A vibração de alarme, que passa pelo silencioso, é só para recado escrito por alguém.
+            if (temRecadoDeAlguem(recados)) Vibracao.aoReceber(context)
             ouvinte?.invoke(recados)
         } catch (_: JSONException) {
             // Resposta fora do formato: não há o que mostrar.
         }
     }
+
+    private fun temRecadoDeAlguem(recados: JSONArray): Boolean =
+        (0 until recados.length()).any { !recados.getJSONObject(it).optBoolean("automatica", false) }
 
     private fun podeNotificar(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
@@ -139,10 +154,17 @@ object Recados {
         gerenciador.createNotificationChannel(
             NotificationChannel(CANAL, context.getString(R.string.canal_recados), NotificationManager.IMPORTANCE_HIGH),
         )
+        gerenciador.createNotificationChannel(
+            NotificationChannel(
+                CANAL_DE_AVISOS,
+                context.getString(R.string.canal_avisos),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ),
+        )
     }
 
     @Suppress("MissingPermission")
-    private fun mostrar(context: Context, id: String, de: String, texto: String) {
+    private fun mostrar(context: Context, id: String, de: String, texto: String, automatica: Boolean) {
         criarCanal(context)
         val abrir = PendingIntent.getActivity(
             context,
@@ -150,13 +172,13 @@ object Recados {
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE,
         )
-        val notificacao = NotificationCompat.Builder(context, CANAL)
+        val notificacao = NotificationCompat.Builder(context, if (automatica) CANAL_DE_AVISOS else CANAL)
             .setSmallIcon(R.drawable.ic_stat_farol)
             .setContentTitle(de)
             .setContentText(texto)
             .setStyle(NotificationCompat.BigTextStyle().bigText(texto))
-            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(if (automatica) NotificationCompat.CATEGORY_STATUS else NotificationCompat.CATEGORY_MESSAGE)
+            .setPriority(if (automatica) NotificationCompat.PRIORITY_DEFAULT else NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
             .setContentIntent(abrir)

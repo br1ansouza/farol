@@ -21,9 +21,11 @@ defmodule Farol.Acesso.Aparelho do
     field :pausado, :boolean, default: false
     field :lugar_desde, :utc_datetime_usec
     field :permanencia_avisada_dias, :integer, default: 0
+    field :bateria_baixa_avisada, :boolean, default: false
 
     belongs_to :grupo, Farol.Acesso.Grupo
     belongs_to :lugar, Farol.Lugares.Lugar
+    belongs_to :lugar_avisado, Farol.Lugares.Lugar
 
     timestamps()
   end
