@@ -12,6 +12,7 @@ defmodule Farol.Localizacao.Permanencia do
 
   alias Farol.Acesso.Aparelho
   alias Farol.Lugares.Lugar
+  alias Farol.Mensagens
   alias Farol.Mensagens.Mensagem
   alias Farol.Repo
 
@@ -62,6 +63,6 @@ defmodule Farol.Localizacao.Permanencia do
       end)
     )
 
-    Enum.each(destinos, &FarolWeb.Endpoint.broadcast("caixa:#{&1}", "mensagem", %{}))
+    Enum.each(destinos, &Mensagens.avisar/1)
   end
 end

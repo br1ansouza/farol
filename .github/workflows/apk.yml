@@ -1,7 +1,12 @@
 name: APK
 
+# O APK assinado só sai depois que o CI inteiro passa na main: o app instalado
+# busca e instala esta release sozinho, então um build quebrado chegaria a todos
+# os aparelhos. O disparo manual passa pela mesma conferência.
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -11,17 +16,60 @@ concurrency:
 
 permissions:
   contents: write
+  checks: read
 
 jobs:
   release:
     name: APK de release
+    # Só o CI de um push na main deste repositório, e só se passou inteiro. O CI de
+    # um PR (inclusive de fork, com branch chamada main) nunca chega a este job,
+    # que tem a chave de assinatura.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      # O commit que o CI validou. No disparo manual, a ponta da branch escolhida.
+      COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
     defaults:
       run:
         working-directory: frontend
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.COMMIT }}
+
+      # O disparo manual não vem de um CI: confere aqui que o commit é a ponta da
+      # main e que todos os checks dele passaram.
+      - name: Conferir que o CI passou neste commit
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          na_main=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$COMMIT" != "$na_main" ]; then
+            echo "::error::O APK de release sai só da ponta da main ($na_main), não de $COMMIT."
+            exit 1
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/commits/$COMMIT/check-runs?per_page=100" \
+            --jq '[.check_runs[] | select(.app.slug == "github-actions" and .name != "APK de release")]' \
+            > "$RUNNER_TEMP/checks.json"
+          if [ "$(jq length "$RUNNER_TEMP/checks.json")" -eq 0 ]; then
+            echo "::error::Nenhum check do CI neste commit: espere o CI terminar."
+            exit 1
+          fi
+          pendentes=$(jq -r '[.[]
+            | select(.status != "completed" or (.conclusion | IN("success", "skipped", "neutral") | not))
+            | .name] | unique | join(", ")' "$RUNNER_TEMP/checks.json")
+          if [ -n "$pendentes" ]; then
+            echo "::error::Checks que não passaram neste commit: $pendentes"
+            exit 1
+          fi
 
       - name: Conferir segredos de assinatura
         env:
@@ -91,11 +139,11 @@ jobs:
           sha256=$(sha256sum Farol.apk | cut -d' ' -f1)
           published_at=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
           printf '{"versionCode":%s,"versionName":"%s","commit":"%s","publishedAt":"%s","sha256":"%s"}\n' \
-            "$version_code" "$version_name" "$GITHUB_SHA" "$published_at" "$sha256" > version.json
+            "$version_code" "$version_name" "$COMMIT" "$published_at" "$sha256" > version.json
 
           stamp=$(TZ=America/Sao_Paulo date '+%d/%m %H:%M')
-          title="APK — $stamp (${GITHUB_SHA::7})"
-          notes="Build automático de \`${GITHUB_SHA::7}\` em $stamp (horário de Brasília), versão $version_name.
+          title="APK — $stamp (${COMMIT::7})"
+          notes="Build automático de \`${COMMIT::7}\` em $stamp (horário de Brasília), versão $version_name.
 
           APK de release assinado com certificado permanente: as próximas versões instalam por cima.
 
@@ -107,5 +155,5 @@ jobs:
             gh release create apk-latest Farol.apk version.json \
               --title "$title" \
               --notes "$notes" \
-              --target "$GITHUB_SHA"
+              --target "$COMMIT"
           fi

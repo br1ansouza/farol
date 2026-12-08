@@ -115,6 +115,58 @@ defmodule FarolWeb.MensagemControllerTest do
     assert System.monotonic_time(:millisecond) - antes < 5_000
   end
 
+  test "reabrir o fluxo não consulta o banco", %{visita: visita} do
+    fluxo_curto()
+
+    # A primeira abertura lê o aparelho e os recados pendentes; as seguintes usam a memória.
+    assert build_conn() |> requisitar(visita, :get, "/api/mensagens/fluxo") |> response(200)
+
+    :telemetry.attach(
+      "consultas-do-fluxo",
+      [:farol, :repo, :query],
+      &__MODULE__.avisar_consulta/4,
+      self()
+    )
+
+    on_exit(fn -> :telemetry.detach("consultas-do-fluxo") end)
+
+    corpo = build_conn() |> requisitar(visita, :get, "/api/mensagens/fluxo") |> response(200)
+
+    assert String.starts_with?(corpo, ": p\n\n")
+    refute_received :consulta_ao_banco
+  end
+
+  test "recado que chega com o fluxo fechado é avisado na reabertura, sem ir ao banco", %{
+    dono: dono,
+    visita: visita
+  } do
+    fluxo_curto()
+
+    assert build_conn() |> requisitar(visita, :get, "/api/mensagens/fluxo") |> response(200)
+    {:ok, _} = Mensagens.enviar(dono.aparelho, visita.aparelho.id, "Oi 👋")
+
+    corpo = build_conn() |> requisitar(visita, :get, "/api/mensagens/fluxo") |> response(200)
+    assert String.starts_with?(corpo, "data: m\n\n")
+
+    # Buscou: a reabertura seguinte volta a não ter o que avisar.
+    assert [_] = Mensagens.buscar_pendentes(visita.aparelho)
+
+    corpo = build_conn() |> requisitar(visita, :get, "/api/mensagens/fluxo") |> response(200)
+    refute corpo =~ "data: m"
+  end
+
+  test "aparelho removido não reabre o fluxo com o que ficou em memória", %{
+    dono: dono,
+    visita: visita
+  } do
+    fluxo_curto()
+
+    assert build_conn() |> requisitar(visita, :get, "/api/mensagens/fluxo") |> response(200)
+    assert :ok = Acesso.remover_aparelho(dono.aparelho, visita.aparelho.id)
+
+    assert build_conn() |> requisitar(visita, :get, "/api/mensagens/fluxo") |> json_response(401)
+  end
+
   test "destino de outro grupo responde 404 e corpo inválido 422", %{conn: conn, dono: dono} do
     outro = grupo_fixture("Outro")
 
@@ -128,5 +180,15 @@ defmodule FarolWeb.MensagemControllerTest do
     assert build_conn()
            |> requisitar(dono, :post, "/api/mensagens", %{"texto" => "oi"})
            |> json_response(422)
+  end
+
+  def avisar_consulta(_evento, _medidas, _metadados, processo) do
+    send(processo, :consulta_ao_banco)
+  end
+
+  defp fluxo_curto do
+    padrao = Application.fetch_env!(:farol, :fluxo_de_recados)
+    Application.put_env(:farol, :fluxo_de_recados, duracao_ms: 200, pulso_ms: 100)
+    on_exit(fn -> Application.put_env(:farol, :fluxo_de_recados, padrao) end)
   end
 end

@@ -7,6 +7,9 @@ services:
     plan: free
     region: ohio
     branch: main
+    # O deploy espera os checks do GitHub passarem no commit. Serviço criado pela
+    # API ou antes desta linha: Settings > Auto-Deploy > After CI Checks Pass.
+    autoDeployTrigger: checksPass
     rootDir: backend
     # Com rootDir definido, o caminho é relativo a ele.
     dockerfilePath: ./Dockerfile
@@ -16,8 +19,9 @@ services:
     envVars:
       - key: PORT
         value: "10000"
+      # Poucas conexões: depois de o banco dormir, cada uma é testada antes de voltar ao uso.
       - key: POOL_SIZE
-        value: "5"
+        value: "3"
       - key: DATABASE_SSL
         value: "true"
       # O Render fica na frente como proxy e informa o endereço de quem chama.
@@ -28,7 +32,11 @@ services:
       - key: SECRET_KEY_BASE
         generateValue: true
       # Preenchidos à mão no painel: nunca no repositório.
+      # DATABASE_URL é a conexão com pooler do Neon (host com -pooler);
+      # DATABASE_URL_DIRETA, a direta, usada só pela migração.
       - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_URL_DIRETA
         sync: false
       - key: PHX_HOST
         sync: false
