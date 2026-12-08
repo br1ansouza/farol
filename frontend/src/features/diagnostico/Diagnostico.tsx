@@ -32,6 +32,9 @@ const nomeDoContador: Record<string, string> = {
   posicoes_enviadas: 'Posições enviadas',
   falhas_de_envio: 'Falhas de envio',
   falhas_ao_armar: 'Falhas ao armar',
+  avisos_de_recado: 'Avisos de recado recebidos',
+  recados_buscados: 'Recados buscados',
+  recados_notificados: 'Recados mostrados em notificação',
 };
 
 const eventos: { evento: EventoSimulado; rotulo: string }[] = [
@@ -186,6 +189,39 @@ export function Diagnostico({ aoVoltar }: { aoVoltar: () => void }) {
               rotulo="Não pausar por falta de uso"
               concedida={dados.permissoes.livreDePausaPorDesuso}
               aoPedir={() => executar(() => localizacao.pedirSemPausaPorDesuso())}
+            />
+          </Secao>
+
+          <Secao titulo="Recados">
+            <Linha
+              rotulo="Conexão com o servidor"
+              valor={
+                dados.recados.conectado
+                  ? 'Aberta'
+                  : dados.recados.escutando
+                    ? 'Tentando conectar'
+                    : 'Parada'
+              }
+            />
+            <Linha
+              rotulo="Notificações do Farol"
+              valor={dados.recados.notificacoesLigadas ? 'Ligadas' : 'Desligadas no Android'}
+            />
+            <Linha
+              rotulo="Categoria Recados"
+              valor={
+                dados.recados.categoriaDesligada
+                  ? 'Desligada no Android'
+                  : dados.recados.popupLiberado
+                    ? 'Com popup'
+                    : 'Sem popup: rebaixada no Android'
+              }
+            />
+            <Linha
+              rotulo="Não perturbe"
+              valor={
+                dados.recados.naoPerturbe ? 'Ligado: o Android segura som e popup' : 'Desligado'
+              }
             />
           </Secao>
 
