@@ -14,7 +14,7 @@ Não está na Play Store e não tem cadastro aberto. O APK sai do GitHub e o ser
 
 - Mapa com a posição de cada aparelho do grupo, atualizando na hora enquanto o app está aberto.
 - Estado de cada um: parado, andando ou em veículo, em que lugar está, quando foi visto e a bateria.
-- Lugares com raio de até 20 m (casa, trabalho). O estado passa a dizer "Em Casa há 2 h".
+- Lugares com raio de até 40 m (casa, trabalho). O estado passa a dizer "Em Casa há 2 h".
 - Percursos detectados sozinhos, sem ninguém apertar iniciar: origem, destino, duração, distância, velocidade média e máxima, com o traçado no mapa.
 - Histórico por dia, até dez dias. Depois disso o servidor apaga.
 - Nome e foto por aparelho. Atualização pelo próprio app.
