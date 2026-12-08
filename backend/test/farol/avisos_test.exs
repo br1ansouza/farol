@@ -14,7 +14,7 @@ defmodule Farol.AvisosTest do
   @na_rua -30.51
   @no_trabalho -30.6
 
-  defp posicao(lat, extra \\ %{}) do
+  defp posicao(lat, extra) do
     Map.merge(
       %{
         "id" => Ecto.UUID.generate(),
