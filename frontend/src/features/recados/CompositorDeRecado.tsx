@@ -2,7 +2,7 @@ import { X } from 'lucide-react';
 import { useState } from 'react';
 
 import { useAvisar } from '@/components/Avisos';
-import { mensagemDe } from '@/lib/acesso';
+import { acesso, mensagemDe } from '@/lib/acesso';
 import { type Aparelho, enviarRecado } from '@/lib/grupo';
 
 interface Props {
@@ -35,6 +35,8 @@ export function CompositorDeRecado({ para, aoFechar }: Props) {
     setEnviando(true);
     try {
       await enviarRecado(para.id, recado);
+      // No navegador não há o que vibrar; o envio não depende disso.
+      acesso.vibrarAoEnviar().catch(() => undefined);
       avisar(`Recado enviado para ${para.nome}`);
       aoFechar();
     } catch (falha) {

@@ -46,6 +46,8 @@ interface FarolAcessoPlugin {
    * Android e chega aqui pelo evento `recados`, uma vez só.
    */
   conferirRecados(): Promise<void>;
+  /** Toque curto no aparelho de quem acabou de enviar um recado. */
+  vibrarAoEnviar(): Promise<void>;
   addListener(
     evento: 'conviteAberto',
     aoReceber: (dados: { link: string }) => void,

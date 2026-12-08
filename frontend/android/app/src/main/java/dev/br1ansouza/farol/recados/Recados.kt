@@ -100,6 +100,7 @@ object Recados {
                 }
                 armazem.contar(Contador.RECADOS_NOTIFICADOS, recados.length())
             }
+            Vibracao.aoReceber(context)
             ouvinte?.invoke(recados)
         } catch (_: JSONException) {
             // Resposta fora do formato: não há o que mostrar.

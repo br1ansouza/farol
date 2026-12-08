@@ -17,6 +17,7 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import dev.br1ansouza.farol.localizacao.Armazem
 import dev.br1ansouza.farol.recados.Recados
+import dev.br1ansouza.farol.recados.Vibracao
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
@@ -129,6 +130,13 @@ class FarolAcessoPlugin : Plugin() {
     @PluginMethod
     fun conferirRecados(call: PluginCall) {
         Recados.conferir(context)
+        call.resolve()
+    }
+
+    /** Toque curto que confirma, em quem enviou, que o recado saiu. */
+    @PluginMethod
+    fun vibrarAoEnviar(call: PluginCall) {
+        Vibracao.aoEnviar(context)
         call.resolve()
     }
 
