@@ -20,6 +20,7 @@ import com.getcapacitor.annotation.PermissionCallback
 import com.google.android.gms.location.CurrentLocationRequest
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import dev.br1ansouza.farol.recados.Recados
 import java.util.concurrent.TimeUnit
 
 /**
@@ -77,6 +78,7 @@ class FarolLocalizacaoPlugin : Plugin() {
                 put("contadores", contadores)
                 put("ultimas", ultimas)
                 put("permissoes", permissoes())
+                put("recados", JSObject().apply { Recados.situacao(context).forEach { (chave, valor) -> put(chave, valor) } })
                 put("depuravel", depuravel)
             },
         )

@@ -6,7 +6,8 @@
     <string name="custom_url_scheme">dev.br1ansouza.farol</string>
     <string name="canal_recados">Recados do grupo</string>
     <string name="canal_percurso">Percurso em andamento</string>
-    <string name="canal_conexao">Recados na hora</string>
-    <string name="notificacao_conexao">Pronto para receber recados na hora</string>
+    <string name="canal_conexao">Conexão em segundo plano</string>
+    <string name="notificacao_conexao">Farol conectado</string>
+    <string name="notificacao_conexao_detalhe">Mantém os recados chegando na hora. Pode ocultar: toque e segure.</string>
     <string name="notificacao_percurso">Compartilhando o percurso</string>
 </resources>

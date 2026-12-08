@@ -34,7 +34,24 @@ export interface Diagnostico {
   contadores: Record<string, number>;
   ultimas: PosicaoRecente[];
   permissoes: Permissoes;
+  recados: SituacaoDosRecados;
   depuravel: boolean;
+}
+
+/** Por onde o recado passa até virar notificação: serve para achar onde ele para. */
+export interface SituacaoDosRecados {
+  /** O serviço que escuta o servidor está de pé. */
+  escutando: boolean;
+  /** A conexão com o servidor está aberta agora. */
+  conectado: boolean;
+  /** O Android deixa o Farol mostrar notificação. */
+  notificacoesLigadas: boolean;
+  /** A categoria "Recados" foi desligada nas configurações do Android. */
+  categoriaDesligada: boolean;
+  /** A categoria "Recados" ainda aparece por cima da tela (popup). */
+  popupLiberado: boolean;
+  /** O aparelho está em Não perturbe. */
+  naoPerturbe: boolean;
 }
 
 interface FarolLocalizacaoPlugin {
