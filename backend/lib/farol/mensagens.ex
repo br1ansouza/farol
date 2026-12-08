@@ -54,6 +54,34 @@ defmodule Farol.Mensagens do
   end
 
   @doc """
+  Aviso gerado pelo servidor sobre um aparelho ("chegou em Casa"), entregue pelo
+  caminho dos recados aos outros aparelhos do grupo. Com
+  `incluir_o_proprio: true`, vai para ele também.
+  """
+  def avisar_grupo(%Aparelho{} = sobre, texto, opcoes \\ []) do
+    do_grupo = Repo.all(from a in Aparelho, where: a.grupo_id == ^sobre.grupo_id, select: a.id)
+    destinos = if opcoes[:incluir_o_proprio], do: do_grupo, else: List.delete(do_grupo, sobre.id)
+    agora = DateTime.utc_now()
+
+    Repo.insert_all(
+      Mensagem,
+      Enum.map(destinos, fn para_id ->
+        %{
+          id: Ecto.UUID.generate(),
+          grupo_id: sobre.grupo_id,
+          de_id: sobre.id,
+          para_id: para_id,
+          texto: texto,
+          automatica: true,
+          inserted_at: agora
+        }
+      end)
+    )
+
+    Enum.each(destinos, &avisar/1)
+  end
+
+  @doc """
   Entrega ao aparelho os recados que ainda não buscou e marca como entregues:
   cada recado aparece uma vez só, no app aberto ou na notificação.
   """

@@ -101,6 +101,15 @@ defmodule Farol.Lugares do
       """,
       [Ecto.UUID.dump!(grupo_id), @tolerancia_maxima_m]
     )
+
+    # Quem já estava dentro de um lugar que acabou de ser criado não "chega" nele
+    # na próxima posição.
+    dentro_sem_aviso =
+      from a in Aparelho,
+        where: a.grupo_id == ^grupo_id and is_nil(a.lugar_avisado_id) and not is_nil(a.lugar_id),
+        update: [set: [lugar_avisado_id: a.lugar_id]]
+
+    Repo.update_all(dentro_sem_aviso, [])
   end
 
   defp validar(%{"nome" => nome, "lat" => lat, "lon" => lon, "raio_m" => raio})

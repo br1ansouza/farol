@@ -8,6 +8,7 @@ import {
   inicial,
   quandoFoi,
   resumo,
+  semSinal,
   situacao,
   trajeto,
 } from './estado';
@@ -100,6 +101,45 @@ test('trajeto', () => {
   expect(trajeto('Casa', null)).toBe('Saiu de Casa');
   expect(trajeto(null, 'Trabalho')).toBe('Chegou em Trabalho');
   expect(trajeto(null, null)).toBe('Percurso');
+});
+
+describe('sem sinal', () => {
+  const emCasa = (visto_em: string) =>
+    estado({ lugar: 'Casa', visto_em, desde: '2026-12-07T05:00:00Z' });
+
+  test('com notícia recente vale o estado normal', () => {
+    const recente = emCasa('2026-12-07T12:30:00Z');
+
+    expect(semSinal(recente, agora)).toBe(false);
+    expect(situacao(recente, agora).titulo).toBe('Em Casa');
+  });
+
+  test('horas sem notícia: diz quando e onde foi visto, sem afirmar onde está', () => {
+    const sumido = emCasa('2026-12-07T06:00:00Z');
+
+    expect(semSinal(sumido, agora)).toBe(true);
+    expect(situacao(sumido, agora)).toEqual({
+      titulo: 'Sem sinal',
+      detalhe: 'Visto em Casa há 9 h',
+    });
+    expect(descrever(sumido, agora)).toBe('Sem sinal · visto há 9 h');
+  });
+
+  test('fora de lugar conhecido, só quando foi visto', () => {
+    const sumido = estado({ visto_em: '2026-12-07T06:00:00Z' });
+
+    expect(situacao(sumido, agora).detalhe).toBe('Visto há 9 h');
+  });
+
+  test('quem pausou continua aparecendo como pausado', () => {
+    const pausado = emCasa('2026-12-07T06:00:00Z');
+
+    expect(situacao(pausado, agora, true).titulo).toBe('Pausado');
+  });
+
+  test('sem posição nenhuma não é sem sinal', () => {
+    expect(semSinal(null, agora)).toBe(false);
+  });
 });
 
 test('haQuanto', () => {
