@@ -11,9 +11,9 @@ defmodule Farol.Lugares do
   alias Farol.Repo
 
   @maximo_por_grupo 30
-  # Um lugar é uma casa, um prédio: mais que isso pega a vizinhança.
+  # Um lugar é uma casa, um prédio e o entorno imediato: mais que isso pega a vizinhança.
   @raio_minimo_m 10
-  @raio_maximo_m 20
+  @raio_maximo_m 40
   # O GPS erra alguns metros, mais ainda dentro de casa. A leitura conta como
   # dentro do lugar se a margem de erro dela alcança o raio, até este teto.
   @tolerancia_maxima_m 30

@@ -59,6 +59,36 @@ defmodule FarolWeb.MensagemControllerTest do
     assert [%{"texto" => "Oi 👋"}, %{"texto" => "Tudo bem?"}] = recebidas["mensagens"]
   end
 
+  test "fluxo aberto de novo na mesma conexão avisa uma vez só", %{dono: dono, visita: visita} do
+    padrao = Application.fetch_env!(:farol, :fluxo_de_recados)
+    on_exit(fn -> Application.put_env(:farol, :fluxo_de_recados, padrao) end)
+
+    # O servidor reaproveita o processo da conexão para a requisição seguinte. Aqui o
+    # processo do teste atende três fluxos: a assinatura dos dois primeiros não pode sobrar.
+    Application.put_env(:farol, :fluxo_de_recados, duracao_ms: 200, pulso_ms: 100)
+
+    for _ <- 1..2 do
+      assert build_conn() |> requisitar(visita, :get, "/api/mensagens/fluxo") |> response(200)
+    end
+
+    Application.put_env(:farol, :fluxo_de_recados, duracao_ms: 1_500, pulso_ms: 100)
+
+    depois =
+      Task.async(fn ->
+        Process.sleep(300)
+        Mensagens.enviar(dono.aparelho, visita.aparelho.id, "Oi 👋")
+      end)
+
+    corpo = build_conn() |> requisitar(visita, :get, "/api/mensagens/fluxo") |> response(200)
+    assert {:ok, _} = Task.await(depois)
+
+    assert length(String.split(corpo, "data: m\n\n")) == 2
+
+    # Fechado o fluxo, o processo não fica com aviso guardado para a próxima requisição.
+    {:ok, _} = Mensagens.enviar(dono.aparelho, visita.aparelho.id, "Tudo bem?")
+    refute_received %Phoenix.Socket.Broadcast{}
+  end
+
   test "o fluxo exige assinatura e termina quando o aparelho é removido", %{
     conn: conn,
     dono: dono,

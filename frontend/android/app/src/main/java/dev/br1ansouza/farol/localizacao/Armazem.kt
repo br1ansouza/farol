@@ -11,6 +11,11 @@ enum class Contador(val chave: String) {
     POSICOES_ENVIADAS("posicoes_enviadas"),
     FALHAS_DE_ENVIO("falhas_de_envio"),
     FALHAS_AO_ARMAR("falhas_ao_armar"),
+
+    // Caminho do recado: o aviso chegou, o recado foi buscado, a notificação foi mostrada.
+    AVISOS_DE_RECADO("avisos_de_recado"),
+    RECADOS_BUSCADOS("recados_buscados"),
+    RECADOS_NOTIFICADOS("recados_notificados"),
 }
 
 /** Estado que precisa sobreviver ao processo ser morto e ao aparelho reiniciar. */

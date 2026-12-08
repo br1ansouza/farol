@@ -16,9 +16,9 @@ interface Props {
   aoMudar: () => Promise<void>;
 }
 
-// Um lugar é uma casa ou um prédio, não o bairro.
-const RAIOS = [10, 15, 20];
-const RAIO_PADRAO = 20;
+// Um lugar é uma casa ou um prédio e o entorno imediato, não o bairro.
+const RAIOS = [20, 30, 40];
+const RAIO_PADRAO = 40;
 const ZOOM_NO_LUGAR = 18;
 
 /** Conteúdo da folha quando o assunto é lugares: a lista, ou o formulário de um lugar novo ou existente. */

@@ -47,7 +47,8 @@ defmodule Farol.LugaresTest do
 
     assert {:error, :invalido} = Lugares.criar(aparelho, %{@casa | "lat" => 91})
     assert {:error, :invalido} = Lugares.criar(aparelho, %{@casa | "raio_m" => 5})
-    assert {:error, :invalido} = Lugares.criar(aparelho, %{@casa | "raio_m" => 21})
+    assert {:error, :invalido} = Lugares.criar(aparelho, %{@casa | "raio_m" => 41})
+    assert {:ok, %{raio_m: 40}} = Lugares.criar(aparelho, %{@casa | "raio_m" => 40})
     assert {:error, :invalido} = Lugares.criar(aparelho, %{@casa | "nome" => ""})
     assert {:error, :invalido} = Lugares.criar(aparelho, %{"nome" => "X"})
   end

@@ -21,6 +21,7 @@ import dev.br1ansouza.farol.MainActivity
 import dev.br1ansouza.farol.R
 import dev.br1ansouza.farol.acesso.Api
 import dev.br1ansouza.farol.localizacao.Armazem
+import dev.br1ansouza.farol.localizacao.Contador
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -52,6 +53,7 @@ object Recados {
 
     /** Liga a escuta na hora e a conferência periódica. Chamar de novo não duplica. */
     fun agendar(context: Context) {
+        criarCanal(context)
         val pedido = PeriodicWorkRequest.Builder(Conferencia::class.java, INTERVALO_MIN, TimeUnit.MINUTES)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
@@ -89,12 +91,16 @@ object Recados {
         try {
             val recados = JSONObject(resposta.corpo).getJSONArray("mensagens")
             if (recados.length() == 0) return
+            val armazem = Armazem(context)
+            armazem.contar(Contador.RECADOS_BUSCADOS, recados.length())
             if (notifica) {
                 for (indice in 0 until recados.length()) {
                     val recado = recados.getJSONObject(indice)
                     mostrar(context, recado.getString("id"), recado.optString("de", "Farol"), recado.getString("texto"))
                 }
+                armazem.contar(Contador.RECADOS_NOTIFICADOS, recados.length())
             }
+            Vibracao.aoReceber(context)
             ouvinte?.invoke(recados)
         } catch (_: JSONException) {
             // Resposta fora do formato: não há o que mostrar.
@@ -105,13 +111,39 @@ object Recados {
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
 
-    @Suppress("MissingPermission")
-    private fun mostrar(context: Context, id: String, de: String, texto: String) {
+    /**
+     * O que decide se um recado buscado aparece na tela. O app sabe que pediu a
+     * notificação; se ela apareceu depende destas configurações do Android.
+     */
+    fun situacao(context: Context): Map<String, Boolean> {
+        criarCanal(context)
+        val gerenciador = context.getSystemService(NotificationManager::class.java)
+        val importancia = gerenciador.getNotificationChannel(CANAL)?.importance
+        val filtro = gerenciador.currentInterruptionFilter
+        return mapOf(
+            "escutando" to ServicoDeRecados.escutando,
+            "conectado" to ServicoDeRecados.conectado,
+            "notificacoesLigadas" to NotificationManagerCompat.from(context).areNotificationsEnabled(),
+            "categoriaDesligada" to (importancia == NotificationManager.IMPORTANCE_NONE),
+            "popupLiberado" to (importancia != null && importancia >= NotificationManager.IMPORTANCE_HIGH),
+            "naoPerturbe" to (
+                filtro != NotificationManager.INTERRUPTION_FILTER_ALL &&
+                    filtro != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
+                ),
+        )
+    }
+
+    private fun criarCanal(context: Context) {
         val gerenciador = context.getSystemService(NotificationManager::class.java)
         gerenciador.deleteNotificationChannel(CANAL_ANTIGO)
         gerenciador.createNotificationChannel(
             NotificationChannel(CANAL, context.getString(R.string.canal_recados), NotificationManager.IMPORTANCE_HIGH),
         )
+    }
+
+    @Suppress("MissingPermission")
+    private fun mostrar(context: Context, id: String, de: String, texto: String) {
+        criarCanal(context)
         val abrir = PendingIntent.getActivity(
             context,
             0,
@@ -137,7 +169,8 @@ object Recados {
         override fun doWork(): Result {
             // O Android pode ter encerrado a escuta na hora: sobe de novo, se ele deixar.
             if (Armazem(applicationContext).membro) ServicoDeRecados.ligar(applicationContext)
-            conferir(applicationContext)
+            // Com a conexão aberta o aviso chega por ela; perguntar de novo só gasta rede.
+            if (!ServicoDeRecados.conectado) conferir(applicationContext)
             return Result.success()
         }
     }
