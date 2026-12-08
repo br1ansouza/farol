@@ -18,7 +18,9 @@ import {
   grupoEmCache,
   guardar,
   type Lugar,
+  lugaresEmCache,
   type Percurso,
+  percursosEmCache,
   type Recado,
 } from '@/lib/grupo';
 import { localizacao } from '@/lib/localizacao';
@@ -64,8 +66,8 @@ export function Mapa({
 }: Props) {
   // Abre com o último estado conhecido de cada aparelho; o servidor atualiza por trás.
   const [grupo, setGrupo] = useState<Grupo | null>(grupoEmCache);
-  const [lugares, setLugares] = useState<Lugar[]>([]);
-  const [percursos, setPercursos] = useState<Percurso[]>([]);
+  const [lugares, setLugares] = useState<Lugar[]>(lugaresEmCache);
+  const [percursos, setPercursos] = useState<Percurso[]>(percursosEmCache);
   const [agora, setAgora] = useState(Date.now);
 
   const [selecionado, setSelecionado] = useState<string | null>(null);
