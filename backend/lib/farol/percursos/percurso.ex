@@ -16,6 +16,8 @@ defmodule Farol.Percursos.Percurso do
     field :duracao_s, :integer
     field :velocidade_media_ms, :float
     field :velocidade_maxima_ms, :float
+    field :modo, :string, default: "veiculo"
+    field :parado_s, :integer, default: 0
 
     belongs_to :aparelho, Farol.Acesso.Aparelho
     belongs_to :grupo, Farol.Acesso.Grupo
