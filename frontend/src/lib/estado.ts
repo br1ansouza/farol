@@ -62,18 +62,43 @@ export function trajeto(origem: string | null, destino: string | null): string {
   return 'Percurso';
 }
 
-export function resumo(percurso: {
+interface NumerosDoPercurso {
   duracao_s: number;
   distancia_m: number;
   velocidade_media_ms: number;
-  velocidade_maxima_ms: number;
-}): string {
+  velocidade_maxima_ms: number | null;
+  // Ausentes no que ficou guardado por uma versão anterior do app.
+  modo?: 'veiculo' | 'a_pe';
+  parado_s?: number;
+}
+
+export const aPe = (percurso: NumerosDoPercurso) => percurso.modo === 'a_pe';
+
+/**
+ * O quarto número do cartão: a máxima em veículo; a pé, onde a leitura não traz
+ * velocidade, o tempo parado no caminho.
+ */
+export function destaque(percurso: NumerosDoPercurso): { valor: string; rotulo: string } {
+  if (!aPe(percurso) && percurso.velocidade_maxima_ms !== null)
+    return { valor: velocidade(percurso.velocidade_maxima_ms), rotulo: 'Máxima' };
+  const parado = percurso.parado_s ?? 0;
+  return { valor: parado < 60 ? '0 min' : duracao(parado), rotulo: 'Parado' };
+}
+
+export function resumo(percurso: NumerosDoPercurso): string {
+  const parado = percurso.parado_s ?? 0;
   return [
+    aPe(percurso) ? 'A pé' : null,
     duracao(percurso.duracao_s),
     distancia(percurso.distancia_m),
     `média ${kmh(percurso.velocidade_media_ms)} km/h`,
-    `máxima ${kmh(percurso.velocidade_maxima_ms)} km/h`,
-  ].join(' · ');
+    percurso.velocidade_maxima_ms === null
+      ? null
+      : `máxima ${kmh(percurso.velocidade_maxima_ms)} km/h`,
+    parado >= 60 ? `parado ${duracao(parado)}` : null,
+  ]
+    .filter((parte) => parte !== null)
+    .join(' · ');
 }
 
 export function haQuantoTempo(desde: string, agora = Date.now()): string {

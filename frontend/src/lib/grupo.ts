@@ -122,7 +122,10 @@ export interface Percurso {
   duracao_s: number;
   distancia_m: number;
   velocidade_media_ms: number;
-  velocidade_maxima_ms: number;
+  /** A pé a leitura vem da rede, sem velocidade: não há máxima. */
+  velocidade_maxima_ms: number | null;
+  modo: 'veiculo' | 'a_pe';
+  parado_s: number;
 }
 
 export const buscarPercursos = async () =>

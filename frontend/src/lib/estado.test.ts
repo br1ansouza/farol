@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import {
   descrever,
+  destaque,
   distancia,
   duracao,
   haQuanto,
@@ -83,6 +84,23 @@ test('resumo do percurso', () => {
     velocidade_maxima_ms: 25.55,
   };
   expect(resumo(percurso)).toBe('23 min · 18,4 km · média 48 km/h · máxima 92 km/h');
+
+  const comParada = { ...percurso, modo: 'veiculo' as const, parado_s: 190 };
+  expect(resumo(comParada)).toBe(
+    '23 min · 18,4 km · média 48 km/h · máxima 92 km/h · parado 3 min',
+  );
+
+  const caminhada = {
+    duracao_s: 1500,
+    distancia_m: 1600,
+    velocidade_media_ms: 1.07,
+    velocidade_maxima_ms: null,
+    modo: 'a_pe' as const,
+    parado_s: 300,
+  };
+  expect(resumo(caminhada)).toBe('A pé · 25 min · 1,6 km · média 4 km/h · parado 5 min');
+  expect(destaque(caminhada)).toEqual({ valor: '5 min', rotulo: 'Parado' });
+  expect(destaque(comParada)).toEqual({ valor: '92 km/h', rotulo: 'Máxima' });
   expect(duracao(3600)).toBe('1 h');
   expect(duracao(3600 + 20 * 60)).toBe('1 h 20 min');
   expect(distancia(640)).toBe('640 m');
