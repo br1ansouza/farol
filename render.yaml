@@ -7,9 +7,9 @@ services:
     plan: free
     region: ohio
     branch: main
-    # O deploy espera os checks do GitHub passarem no commit. Serviço criado pela
-    # API ou antes desta linha: Settings > Auto-Deploy > After CI Checks Pass.
-    autoDeployTrigger: checksPass
+    # Quem publica é o workflow Deploy, pela API, depois que o CI passa na main.
+    # O deploy automático do Render fica desligado para não publicar duas vezes.
+    autoDeployTrigger: "off"
     rootDir: backend
     # Com rootDir definido, o caminho é relativo a ele.
     dockerfilePath: ./Dockerfile
