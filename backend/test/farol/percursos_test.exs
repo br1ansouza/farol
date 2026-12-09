@@ -115,6 +115,102 @@ defmodule Farol.PercursosTest do
     assert segundo.duracao_s == 600
   end
 
+  # Caminhada: uma leitura de rede por minuto, sem velocidade, a 1,3 m/s.
+  defp caminhada(partida_s, do_metro, minutos) do
+    for i <- 0..minutos do
+      posicao(partida_s + i * 60, do_metro + i * 80, "andando", nil)
+      |> Map.put("precisao_m", 35.0)
+    end
+  end
+
+  test "caminhada vira percurso a pé, com o tempo parado no meio" do
+    %{aparelho: aparelho} = grupo_fixture()
+
+    # Dez minutos andando, cinco parado numa esquina sem leitura nova, mais dez andando.
+    ida = caminhada(0, 0, 10)
+    volta = caminhada(900, 800, 10)
+    enviar(aparelho, ida ++ volta ++ [posicao(1_700, 1_600, "parado", 0.0)])
+
+    assert [{percurso, _}] = Percursos.listar(aparelho)
+    assert percurso.modo == "a_pe"
+    assert percurso.duracao_s == 1_500
+    assert_in_delta percurso.distancia_m, 1_600, 30
+    assert percurso.parado_s == 300
+    assert_in_delta percurso.velocidade_media_ms, 1.07, 0.05
+    assert percurso.velocidade_maxima_ms == nil
+  end
+
+  test "ida a pé até a esquina não é percurso" do
+    %{aparelho: aparelho} = grupo_fixture()
+
+    enviar(aparelho, caminhada(0, 0, 3) ++ [posicao(300, 240, "parado", 0.0)])
+
+    assert Percursos.listar(aparelho) == []
+  end
+
+  test "os minutos como andando antes de reconhecer o veículo entram no percurso de veículo" do
+    %{aparelho: aparelho} = grupo_fixture()
+
+    # Saiu da cerca de carro: duas leituras de rede a 15 m/s antes de o GPS ligar.
+    comeco =
+      for i <- 0..1 do
+        posicao(i * 60, i * 900, "andando", nil) |> Map.put("precisao_m", 35.0)
+      end
+
+    enviar(aparelho, comeco ++ viagem(120, 1_800) ++ [posicao(1_000, 10_800, "parado", 0.0)])
+
+    assert [{percurso, _}] = Percursos.listar(aparelho)
+    assert percurso.modo == "veiculo"
+    assert DateTime.compare(percurso.inicio_em, @inicio) == :eq
+    assert percurso.duracao_s == 720
+    assert_in_delta percurso.distancia_m, 10_800, 100
+  end
+
+  test "caminhada seguida de veículo são dois percursos" do
+    %{aparelho: aparelho} = grupo_fixture()
+
+    enviar(
+      aparelho,
+      caminhada(0, 0, 10) ++ viagem(660, 800) ++ [posicao(1_500, 9_800, "parado", 0.0)]
+    )
+
+    assert [{de_carro, _}, {a_pe, _}] = Percursos.listar(aparelho)
+    assert a_pe.modo == "a_pe"
+    assert a_pe.duracao_s == 600
+    assert de_carro.modo == "veiculo"
+    assert de_carro.duracao_s == 600
+  end
+
+  test "descer do veículo e seguir a pé fecha um e abre o outro" do
+    %{aparelho: aparelho} = grupo_fixture()
+
+    enviar(
+      aparelho,
+      viagem() ++ caminhada(660, 9_000, 10) ++ [posicao(1_400, 9_800, "parado", 0.0)]
+    )
+
+    assert [{a_pe, _}, {de_carro, _}] = Percursos.listar(aparelho)
+    assert de_carro.modo == "veiculo"
+    assert a_pe.modo == "a_pe"
+    assert_in_delta a_pe.distancia_m, 800, 20
+  end
+
+  test "trajeto rápido que o aparelho marcou como andando entra como veículo" do
+    %{aparelho: aparelho} = grupo_fixture()
+
+    # Ônibus que o aparelho não reconheceu: leituras de rede a 10 m/s por dez minutos.
+    rapido =
+      for i <- 0..10 do
+        posicao(i * 60, i * 600, "andando", nil) |> Map.put("precisao_m", 35.0)
+      end
+
+    enviar(aparelho, rapido ++ [posicao(700, 6_000, "parado", 0.0)])
+
+    assert [{percurso, _}] = Percursos.listar(aparelho)
+    assert percurso.modo == "veiculo"
+    assert percurso.velocidade_maxima_ms == nil
+  end
+
   test "traçado simplificado fica disponível para o grupo e só para ele" do
     %{aparelho: de_a, chave: chave} = grupo_fixture("A")
     %{aparelho: outro_de_a} = entrar_fixture(chave)

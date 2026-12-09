@@ -4,7 +4,16 @@ import { useState } from 'react';
 import { Avatar } from '@/components/Avatar';
 import { FolhaDePercursos } from '@/features/percursos/FolhaDePercursos';
 import { mensagemDe } from '@/lib/acesso';
-import { distancia, duracao, haQuanto, quandoFoi, situacao, velocidade } from '@/lib/estado';
+import {
+  aPe,
+  destaque,
+  distancia,
+  duracao,
+  haQuanto,
+  quandoFoi,
+  situacao,
+  velocidade,
+} from '@/lib/estado';
 import { type Aparelho, buscarTracado, type Percurso } from '@/lib/grupo';
 import { mapa } from '@/lib/mapa';
 
@@ -101,7 +110,9 @@ export function CartaoDoAparelho({
           className="flex flex-col gap-3 rounded-2xl border border-hairline bg-surface p-4 text-left active:opacity-70 aria-pressed:border-ink"
         >
           <span className="flex items-baseline justify-between gap-3">
-            <span className="text-caption text-ink-faint">Último percurso</span>
+            <span className="text-caption text-ink-faint">
+              Último percurso{aPe(ultimoPercurso) && ' · a pé'}
+            </span>
             <span className="text-caption text-ink-soft tabular-nums">
               {quandoFoi(ultimoPercurso.inicio_em, agora)} · {noMapa ? 'no mapa' : 'ver no mapa'}
             </span>
@@ -117,7 +128,7 @@ export function CartaoDoAparelho({
             <Numero valor={duracao(ultimoPercurso.duracao_s)} rotulo="Duração" />
             <Numero valor={distancia(ultimoPercurso.distancia_m)} rotulo="Distância" />
             <Numero valor={velocidade(ultimoPercurso.velocidade_media_ms)} rotulo="Média" />
-            <Numero valor={velocidade(ultimoPercurso.velocidade_maxima_ms)} rotulo="Máxima" />
+            <Numero {...destaque(ultimoPercurso)} />
           </span>
         </button>
       )}

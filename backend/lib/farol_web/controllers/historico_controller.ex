@@ -23,7 +23,9 @@ defmodule FarolWeb.HistoricoController do
             duracao_s: p.duracao_s,
             distancia_m: p.distancia_m,
             velocidade_media_ms: p.velocidade_media_ms,
-            velocidade_maxima_ms: p.velocidade_maxima_ms
+            velocidade_maxima_ms: p.velocidade_maxima_ms,
+            modo: p.modo,
+            parado_s: p.parado_s
           }
         end
 

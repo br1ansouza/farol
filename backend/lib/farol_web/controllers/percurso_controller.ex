@@ -19,7 +19,9 @@ defmodule FarolWeb.PercursoController do
           duracao_s: percurso.duracao_s,
           distancia_m: percurso.distancia_m,
           velocidade_media_ms: percurso.velocidade_media_ms,
-          velocidade_maxima_ms: percurso.velocidade_maxima_ms
+          velocidade_maxima_ms: percurso.velocidade_maxima_ms,
+          modo: percurso.modo,
+          parado_s: percurso.parado_s
         }
       end
 
