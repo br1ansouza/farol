@@ -1,8 +1,8 @@
 defmodule Farol.Percursos do
   @moduledoc """
   Detecta sozinho o início e o fim de cada percurso a partir das posições que
-  chegam, e guarda o resumo: duração, distância, velocidade média e máxima e o
-  traçado simplificado.
+  chegam, de veículo ou a pé, e guarda o resumo: duração, distância, tempo
+  parado, velocidade média e máxima e o traçado simplificado.
 
   O estado vive no banco, não em memória: reiniciar o servidor no meio de um
   percurso não perde nada.
@@ -15,16 +15,24 @@ defmodule Farol.Percursos do
   alias Farol.Percursos.Percurso
   alias Farol.Repo
 
-  # Abaixo disso não é percurso: é manobra, ida a pé ou ruído de GPS.
+  # Abaixo disso não é percurso: é manobra, ida até o carro ou ruído de GPS.
   @distancia_minima_m 500
   # ~24 km/h, o limiar que o Life360 usa.
   @velocidade_minima_ms 6.7
-  # Sem posição por esse tempo, o percurso é dado por encerrado onde parou.
-  @silencio_maximo_s 10 * 60
+  # A pé a leitura vem da rede, mais espaçada e menos precisa: o mínimo é em
+  # distância e em tempo, e a média separa caminhada e corrida de veículo.
+  @distancia_minima_a_pe_m 400
+  @duracao_minima_a_pe_s 4 * 60
+  @media_maxima_a_pe_ms 3.5
+  # Sem posição por esse tempo, o percurso é dado por encerrado onde parou. A pé
+  # as leituras chegam com minutos de intervalo.
+  @silencio_maximo_s %{"veiculo" => 10 * 60, "a_pe" => 20 * 60}
   # Tolerância da simplificação do traçado, em graus (~10 m).
   @tolerancia_do_tracado 0.0001
   # Leitura pior que isso não entra em distância nem em velocidade.
-  @precisao_maxima_m 50
+  @precisao_maxima_m %{"veiculo" => 50, "a_pe" => 100}
+  # Trecho mais lento que isso entre duas leituras conta como tempo parado.
+  @velocidade_parado_ms 0.5
 
   @doc """
   Recebe as posições aceitas de um lote, em qualquer ordem, e abre, estende ou
@@ -97,26 +105,61 @@ defmodule Farol.Percursos do
        when not is_nil(ultima) and em <= ultima,
        do: {aberto, concluidos}
 
-  defp passo(aparelho, %{estado: "em_veiculo"} = posicao, {nil, concluidos}) do
-    {abrir(aparelho, posicao), concluidos}
-  end
+  # Parado: o percurso aberto acabou na última posição em movimento.
+  defp passo(_aparelho, %{estado: "parado"}, {nil, concluidos}), do: {nil, concluidos}
 
-  defp passo(aparelho, %{estado: "em_veiculo"} = posicao, {%Percurso{} = aberto, concluidos}) do
-    if DateTime.diff(posicao.registrada_em, aberto.ultima_posicao_em) > @silencio_maximo_s do
+  defp passo(_aparelho, %{estado: "parado"}, {%Percurso{} = aberto, concluidos}),
+    do: {nil, juntar(fechar(aberto), concluidos)}
+
+  defp passo(aparelho, posicao, {nil, concluidos}), do: {abrir(aparelho, posicao), concluidos}
+
+  defp passo(aparelho, posicao, {%Percurso{} = aberto, concluidos}) do
+    modo = modo_de(posicao)
+
+    cond do
       # Ficou tempo demais sem notícia: o percurso anterior terminou onde parou; este é outro.
-      concluidos = juntar(fechar(aberto), concluidos)
-      {abrir(aparelho, posicao), concluidos}
-    else
-      {estender(aberto, posicao), concluidos}
+      DateTime.diff(posicao.registrada_em, aberto.ultima_posicao_em) >
+          @silencio_maximo_s[aberto.modo] ->
+        trocar(aparelho, aberto, posicao, concluidos)
+
+      modo == aberto.modo ->
+        {estender(aberto, posicao), concluidos}
+
+      # Desceu do veículo e saiu andando: o percurso de veículo acabou; a caminhada é outro.
+      modo == "a_pe" ->
+        trocar(aparelho, aberto, posicao, concluidos)
+
+      # Estava a pé e entrou em um veículo.
+      true ->
+        embarcar(aparelho, aberto, posicao, concluidos)
     end
   end
 
-  # Parado ou andando com percurso aberto: o percurso acabou na última posição em veículo.
-  defp passo(_aparelho, _posicao, {%Percurso{} = aberto, concluidos}) do
-    {nil, juntar(fechar(aberto), concluidos)}
+  # Percurso de veículo sempre começa com o aparelho "andando": é como ele sai da
+  # cerca, até a velocidade mostrar que é veículo. Se o trecho a pé foi uma
+  # caminhada de verdade, ela fica guardada e o veículo é outro percurso. Se
+  # não, era só o começo do percurso de veículo, que passa a contar desde ali.
+  defp embarcar(aparelho, aberto, posicao, concluidos) do
+    if caminhada?(resumir(aberto)) do
+      trocar(aparelho, aberto, posicao, concluidos)
+    else
+      aberto =
+        aberto
+        |> Ecto.Changeset.change(modo: "veiculo", ultima_posicao_em: posicao.registrada_em)
+        |> Repo.update!()
+
+      {aberto, concluidos}
+    end
   end
 
-  defp passo(_aparelho, _posicao, {nil, concluidos}), do: {nil, concluidos}
+  # Fecha antes de abrir: só pode haver um percurso em andamento por aparelho.
+  defp trocar(aparelho, aberto, posicao, concluidos) do
+    concluidos = juntar(fechar(aberto), concluidos)
+    {abrir(aparelho, posicao), concluidos}
+  end
+
+  defp modo_de(%{estado: "em_veiculo"}), do: "veiculo"
+  defp modo_de(%{estado: "andando"}), do: "a_pe"
 
   defp juntar(nil, concluidos), do: concluidos
   defp juntar(percurso, concluidos), do: [percurso | concluidos]
@@ -127,6 +170,7 @@ defmodule Farol.Percursos do
     Repo.insert!(%Percurso{
       aparelho_id: aparelho.id,
       grupo_id: aparelho.grupo_id,
+      modo: modo_de(posicao),
       inicio_em: posicao.registrada_em,
       ultima_posicao_em: posicao.registrada_em,
       origem: lugar && lugar.nome
@@ -137,24 +181,27 @@ defmodule Farol.Percursos do
     aberto |> Ecto.Changeset.change(ultima_posicao_em: posicao.registrada_em) |> Repo.update!()
   end
 
-  # Fecha com os números calculados no banco. Devolve nil se não chegou a ser um percurso.
-  defp fechar(%Percurso{} = aberto) do
-    %{rows: [[distancia, maxima, fim_lon, fim_lat]]} =
+  # Os números do percurso, calculados no banco sobre as posições em movimento.
+  defp resumir(%Percurso{} = aberto) do
+    %{rows: [[distancia, maxima, parado, fim_lon, fim_lat]]} =
       Repo.query!(
         """
         WITH pontos AS (
           SELECT ponto::geometry AS g, registrada_em, velocidade_ms,
                  -- Máxima em janela de três leituras: um pico isolado de GPS não vira recorde.
                  avg(velocidade_ms) OVER (ORDER BY registrada_em ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING) AS suavizada,
-                 count(velocidade_ms) OVER (ORDER BY registrada_em ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING) AS leituras
+                 count(velocidade_ms) OVER (ORDER BY registrada_em ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING) AS leituras,
+                 ST_Distance(ponto, lag(ponto) OVER (ORDER BY registrada_em)) AS metros,
+                 extract(epoch FROM registrada_em - lag(registrada_em) OVER (ORDER BY registrada_em)) AS segundos
           FROM posicoes
-          WHERE aparelho_id = $1 AND estado = 'em_veiculo' AND precisao_m <= $4
+          WHERE aparelho_id = $1 AND estado <> 'parado' AND precisao_m <= $4
             AND registrada_em BETWEEN $2 AND $3
         ), linha AS (
           SELECT ST_MakeLine(g ORDER BY registrada_em) AS g FROM pontos
         )
         SELECT coalesce(ST_Length(linha.g::geography), 0),
                (SELECT max(suavizada) FROM pontos WHERE leituras = 3),
+               (SELECT coalesce(sum(segundos), 0) FROM pontos WHERE segundos > 0 AND metros / segundos < $5),
                ST_X(ST_EndPoint(linha.g)), ST_Y(ST_EndPoint(linha.g))
         FROM linha
         """,
@@ -162,47 +209,94 @@ defmodule Farol.Percursos do
           Ecto.UUID.dump!(aberto.aparelho_id),
           aberto.inicio_em,
           aberto.ultima_posicao_em,
-          @precisao_maxima_m
+          @precisao_maxima_m[aberto.modo],
+          @velocidade_parado_ms
         ]
       )
 
     duracao = DateTime.diff(aberto.ultima_posicao_em, aberto.inicio_em)
 
-    if distancia >= @distancia_minima_m and (maxima || 0) >= @velocidade_minima_ms and duracao > 0 do
-      destino = fim_lat && Lugares.em(aberto.grupo_id, fim_lat, fim_lon)
+    %{
+      distancia: distancia,
+      maxima: maxima,
+      parado: parado |> Decimal.new() |> Decimal.round() |> Decimal.to_integer(),
+      duracao: duracao,
+      media: if(duracao > 0, do: distancia / duracao, else: 0.0),
+      fim: fim_lat && {fim_lat, fim_lon}
+    }
+  end
 
-      Repo.query!(
-        """
-        UPDATE percursos SET tracado = (
-          SELECT ST_Simplify(ST_MakeLine(ponto::geometry ORDER BY registrada_em), $5)
-          FROM posicoes
-          WHERE aparelho_id = $1 AND estado = 'em_veiculo' AND precisao_m <= $4
-            AND registrada_em BETWEEN $2 AND $3
-        ) WHERE id = $6
-        """,
-        [
-          Ecto.UUID.dump!(aberto.aparelho_id),
-          aberto.inicio_em,
-          aberto.ultima_posicao_em,
-          @precisao_maxima_m,
-          @tolerancia_do_tracado,
-          Ecto.UUID.dump!(aberto.id)
-        ]
-      )
+  defp caminhada?(%{distancia: distancia, duracao: duracao, media: media}) do
+    distancia >= @distancia_minima_a_pe_m and duracao >= @duracao_minima_a_pe_s and
+      media <= @media_maxima_a_pe_ms
+  end
 
-      aberto
-      |> Ecto.Changeset.change(
-        fim_em: aberto.ultima_posicao_em,
-        destino: destino && destino.nome,
-        distancia_m: distancia,
-        duracao_s: duracao,
-        velocidade_media_ms: distancia / duracao,
-        velocidade_maxima_ms: maxima
-      )
-      |> Repo.update!()
-    else
-      Repo.delete!(aberto)
-      nil
+  # O que o percurso foi, pelos números: o modo com que ele entra no histórico,
+  # ou nil se não chegou a ser um percurso.
+  defp classificar(%Percurso{modo: "veiculo"}, resumo) do
+    if resumo.distancia >= @distancia_minima_m and
+         (resumo.maxima || 0) >= @velocidade_minima_ms and resumo.duracao > 0,
+       do: "veiculo"
+  end
+
+  defp classificar(%Percurso{modo: "a_pe"}, resumo) do
+    cond do
+      caminhada?(resumo) ->
+        "a_pe"
+
+      # Rápido demais para ser a pé: um veículo que o aparelho não reconheceu.
+      resumo.distancia >= @distancia_minima_m and resumo.media > @media_maxima_a_pe_ms ->
+        "veiculo"
+
+      true ->
+        nil
+    end
+  end
+
+  # Fecha com os números calculados no banco. Devolve nil se não chegou a ser um percurso.
+  defp fechar(%Percurso{} = aberto) do
+    resumo = resumir(aberto)
+
+    case classificar(aberto, resumo) do
+      nil ->
+        Repo.delete!(aberto)
+        nil
+
+      modo ->
+        destino =
+          with {lat, lon} <- resumo.fim, do: Lugares.em(aberto.grupo_id, lat, lon)
+
+        Repo.query!(
+          """
+          UPDATE percursos SET tracado = (
+            SELECT ST_Simplify(ST_MakeLine(ponto::geometry ORDER BY registrada_em), $5)
+            FROM posicoes
+            WHERE aparelho_id = $1 AND estado <> 'parado' AND precisao_m <= $4
+              AND registrada_em BETWEEN $2 AND $3
+          ) WHERE id = $6
+          """,
+          [
+            Ecto.UUID.dump!(aberto.aparelho_id),
+            aberto.inicio_em,
+            aberto.ultima_posicao_em,
+            @precisao_maxima_m[aberto.modo],
+            @tolerancia_do_tracado,
+            Ecto.UUID.dump!(aberto.id)
+          ]
+        )
+
+        aberto
+        |> Ecto.Changeset.change(
+          modo: modo,
+          fim_em: aberto.ultima_posicao_em,
+          destino: destino && destino.nome,
+          distancia_m: resumo.distancia,
+          duracao_s: resumo.duracao,
+          parado_s: resumo.parado,
+          velocidade_media_ms: resumo.media,
+          velocidade_maxima_ms: resumo.maxima
+        )
+        |> Repo.update!()
     end
   end
 end

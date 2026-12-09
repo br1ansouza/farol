@@ -1,0 +1,106 @@
+name: Deploy
+
+# O Render não recebe aviso de push deste repositório, então o deploy automático
+# dele nunca dispara. Quem publica o servidor é este workflow, pela API do Render,
+# e só depois que o CI inteiro passa na main: a mesma regra do APK.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  servidor:
+    name: Servidor no Render
+    # Só o CI de um push na main deste repositório, e só se passou inteiro.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+      RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
+      # O commit que o CI validou. No disparo manual, a ponta da main.
+      COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+      SAUDE: https://farol-api-vtcz.onrender.com/api/saude
+    steps:
+      - name: Conferir segredos do Render
+        run: |
+          faltando=""
+          for nome in RENDER_API_KEY RENDER_SERVICE_ID; do
+            [ -n "${!nome}" ] || faltando="$faltando $nome"
+          done
+          if [ -n "$faltando" ]; then
+            echo "::error::Segredos ausentes no repositório:$faltando"
+            exit 1
+          fi
+
+      # O disparo manual publica só a ponta da main.
+      - name: Conferir o commit
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          na_main=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$COMMIT" != "$na_main" ]; then
+            echo "::error::O servidor é publicado só da ponta da main ($na_main), não de $COMMIT."
+            exit 1
+          fi
+
+      - name: Disparar o deploy
+        id: disparo
+        run: |
+          set -euo pipefail
+          resposta=$(curl -sS -X POST \
+            -H "Authorization: Bearer $RENDER_API_KEY" \
+            -H 'Content-Type: application/json' \
+            -d "{\"commitId\":\"$COMMIT\",\"clearCache\":\"do_not_clear\"}" \
+            "https://api.render.com/v1/services/$RENDER_SERVICE_ID/deploys")
+          deploy=$(echo "$resposta" | jq -r '.id // empty' 2>/dev/null || true)
+          if [ -z "$deploy" ]; then
+            echo "::error::O Render não devolveu o id do deploy."
+            echo "$resposta" | jq -r '.message // empty' 2>/dev/null || true
+            exit 1
+          fi
+          echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
+          echo "Deploy $deploy disparado para ${COMMIT::7}."
+
+      - name: Esperar o deploy entrar no ar
+        env:
+          DEPLOY_ID: ${{ steps.disparo.outputs.deploy }}
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 60); do
+            estado=$(curl -sS -H "Authorization: Bearer $RENDER_API_KEY" \
+              "https://api.render.com/v1/services/$RENDER_SERVICE_ID/deploys/$DEPLOY_ID" \
+              | jq -r '.status')
+            echo "status: $estado"
+            case "$estado" in
+              live) exit 0 ;;
+              deactivated|build_failed|update_failed|canceled|pre_deploy_failed)
+                echo "::error::O deploy terminou em $estado."
+                exit 1 ;;
+            esac
+            sleep 20
+          done
+          echo "::error::O deploy não entrou no ar em 20 minutos."
+          exit 1
+
+      - name: Conferir a rota de saúde
+        run: |
+          set -euo pipefail
+          codigo=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 120 "$SAUDE")
+          echo "GET /api/saude -> $codigo"
+          [ "$codigo" = "200" ]

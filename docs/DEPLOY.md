@@ -35,10 +35,16 @@ na fila do aparelho e sobem quando ele responde.
 5. O app já sai montado apontando para esse endereço (`PUBLIC_API_URL`, lido na montagem em
    `frontend/rsbuild.config.ts`). **Criar um grupo** não pede segredo: gera a chave do grupo.
 
-O serviço acompanha a branch `main` e só publica depois que os checks do GitHub passam no
-commit: em **Settings > Auto-Deploy**, escolher **After CI Checks Pass** (no Blueprint,
-`autoDeployTrigger: checksPass`). Se o deploy automático não disparar depois de um merge,
-usar **Manual Deploy** no painel, com o CI já verde.
+O serviço acompanha a branch `main`. Quem publica é o workflow `Deploy`: quando o `CI`
+termina com sucesso em um push na `main`, ele pede o deploy daquele commit pela API do
+Render, espera entrar no ar e confere `/api/saude`. O deploy automático do Render não serve
+aqui: o serviço foi criado pela API e o Render não recebe aviso de push deste repositório.
+Em **Settings > Auto-Deploy**, deixar **Off**.
+
+O workflow precisa de dois segredos no repositório: `RENDER_API_KEY` (Account Settings >
+API Keys, no Render) e `RENDER_SERVICE_ID` (o `srv-...` que aparece no endereço do painel
+do serviço). Sem eles o job falha dizendo qual falta. Dá para disparar à mão em
+**Actions > Deploy > Run workflow**; ele só publica a ponta da `main`.
 
 O APK segue a mesma regra: o workflow `APK` roda quando o `CI` termina com sucesso em um
 push na `main`. O disparo manual dele confere antes se todos os checks do commit passaram.

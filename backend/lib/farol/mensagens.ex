@@ -7,6 +7,7 @@ defmodule Farol.Mensagens do
   import Ecto.Query
 
   alias Farol.Acesso.{Aparelho, Limite}
+  alias Farol.Banco
   alias Farol.Memoria
   alias Farol.Mensagens.Mensagem
   alias Farol.Repo
@@ -147,6 +148,9 @@ defmodule Farol.Mensagens do
 
   defp ha_pendentes_no_banco?(id) do
     limite = DateTime.add(DateTime.utc_now(), -@validade_s, :second)
+
+    # Quem pergunta é o fluxo de recados, que não passa pelo teste de conexões do roteador.
+    Banco.preparar()
 
     Repo.exists?(
       from m in Mensagem,

@@ -49,6 +49,8 @@ data class Parametros(
     /** ~25 km/h: acima disso não é caminhada. */
     val velocidadeVeiculoMs: Float = 7f,
     val amostrasParaVeiculo: Int = 2,
+    /** Intervalo mínimo entre duas leituras para a velocidade média entre elas valer. */
+    val intervaloMinimoDaMediaMs: Long = 30_000L,
     /** Abaixo disso conta como parado no lugar. */
     val velocidadeParadoMs: Float = 1f,
     val raioParadaM: Float = 60f,
@@ -140,7 +142,7 @@ class MaquinaDeEstados(private val p: Parametros = Parametros()) {
 
             Estado.ANDANDO -> {
                 val rapidas = if (rapida(amostra)) atual.rapidasSeguidas + 1 else 0
-                if (rapidas >= p.amostrasParaVeiculo) {
+                if (rapidas >= p.amostrasParaVeiculo || deslocouRapido(atual.ultima, amostra)) {
                     mudar(base, Estado.EM_VEICULO)
                 } else {
                     talvezParar(base.copy(rapidasSeguidas = rapidas), amostra, p.tempoParaPararAndandoMs)
@@ -178,6 +180,22 @@ class MaquinaDeEstados(private val p: Parametros = Parametros()) {
 
     private fun rapida(amostra: Amostra): Boolean =
         (amostra.velocidadeMs ?: 0f) >= p.velocidadeVeiculoMs
+
+    /**
+     * Fora do percurso a leitura vem da rede (Wi-Fi e antenas), que não informa
+     * velocidade. O que mostra que o aparelho está em um veículo é o quanto ele
+     * se deslocou desde a leitura anterior. Por ser a média de pelo menos meio
+     * minuto, uma leitura basta, diferente do pico instantâneo do GPS.
+     */
+    private fun deslocouRapido(anterior: Amostra?, amostra: Amostra): Boolean {
+        if (anterior == null) return false
+        val intervaloMs = amostra.emMs - anterior.emMs
+        if (intervaloMs < p.intervaloMinimoDaMediaMs) return false
+        val metros = distanciaM(anterior.lat, anterior.lon, amostra.lat, amostra.lon)
+        // Deslocamento dentro da margem de erro das duas leituras pode ser só ruído.
+        if (metros <= anterior.precisaoM + amostra.precisaoM) return false
+        return metros / (intervaloMs / 1000.0) >= p.velocidadeVeiculoMs
+    }
 
     private fun cercaEm(amostra: Amostra) = Cerca(amostra.lat, amostra.lon, p.raioCercaM)
 

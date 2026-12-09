@@ -155,6 +155,30 @@ defmodule FarolWeb.MensagemControllerTest do
     refute corpo =~ "data: m"
   end
 
+  test "fluxo que precisa do banco depois de um tempo parado testa as conexões antes", %{
+    visita: visita
+  } do
+    fluxo_curto()
+    # Servidor recém-iniciado e banco parado há dez minutos.
+    Farol.Memoria.zerar()
+    Farol.Banco.preparar(System.monotonic_time(:millisecond) - 10 * 60_000)
+
+    :telemetry.attach(
+      "testes-de-conexao",
+      [:farol, :repo, :query],
+      &__MODULE__.avisar_teste_de_conexao/4,
+      self()
+    )
+
+    on_exit(fn -> :telemetry.detach("testes-de-conexao") end)
+
+    assert build_conn() |> requisitar(visita, :get, "/api/mensagens/fluxo") |> response(200)
+
+    for _ <- 1..Farol.Repo.config()[:pool_size] do
+      assert_received :teste_de_conexao
+    end
+  end
+
   test "aparelho removido não reabre o fluxo com o que ficou em memória", %{
     dono: dono,
     visita: visita
@@ -185,6 +209,12 @@ defmodule FarolWeb.MensagemControllerTest do
   def avisar_consulta(_evento, _medidas, _metadados, processo) do
     send(processo, :consulta_ao_banco)
   end
+
+  def avisar_teste_de_conexao(_evento, _medidas, %{query: "SELECT 1"}, processo) do
+    send(processo, :teste_de_conexao)
+  end
+
+  def avisar_teste_de_conexao(_evento, _medidas, _metadados, _processo), do: :ok
 
   defp fluxo_curto do
     padrao = Application.fetch_env!(:farol, :fluxo_de_recados)

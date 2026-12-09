@@ -9,6 +9,7 @@ defmodule Farol.Acesso do
   import Ecto.Query
 
   alias Farol.Acesso.{Aparelho, Assinatura, Evento, Grupo, Limite, Nome}
+  alias Farol.Banco
   alias Farol.Memoria
   alias Farol.Repo
 
@@ -156,7 +157,14 @@ defmodule Farol.Acesso do
   defp buscar_aparelho(id, false), do: Repo.get(Aparelho, id)
 
   defp buscar_aparelho(id, true) do
-    Memoria.aparelho(id) || guardar(Repo.get(Aparelho, id))
+    Memoria.aparelho(id) || guardar(ler_do_banco(id))
+  end
+
+  # A rota que usa a memória não passa pelo teste de conexões do roteador: ela
+  # quase nunca consulta o banco. Quando consulta, ele pode ter dormido.
+  defp ler_do_banco(id) do
+    Banco.preparar()
+    Repo.get(Aparelho, id)
   end
 
   defp guardar(nil), do: nil

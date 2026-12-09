@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 import { Avatar } from '@/components/Avatar';
 import { mensagemDe } from '@/lib/acesso';
-import { distancia, duracao, quandoFoi, velocidade } from '@/lib/estado';
+import { aPe, destaque, distancia, duracao, quandoFoi, velocidade } from '@/lib/estado';
 import { type Aparelho, buscarTracado, type Percurso } from '@/lib/grupo';
 import { mapa } from '@/lib/mapa';
 
@@ -73,6 +73,7 @@ export function FolhaDePercursos({ percursos, aparelhos }: Props) {
                     </span>
                     <span className="block text-caption text-ink-faint tabular-nums">
                       {quandoFoi(percurso.inicio_em)}
+                      {aPe(percurso) && ' · a pé'}
                     </span>
                   </span>
                   <span className="shrink-0 text-caption text-ink-soft">
@@ -86,7 +87,7 @@ export function FolhaDePercursos({ percursos, aparelhos }: Props) {
                   <Numero valor={duracao(percurso.duracao_s)} rotulo="Duração" />
                   <Numero valor={distancia(percurso.distancia_m)} rotulo="Distância" />
                   <Numero valor={velocidade(percurso.velocidade_media_ms)} rotulo="Média" />
-                  <Numero valor={velocidade(percurso.velocidade_maxima_ms)} rotulo="Máxima" />
+                  <Numero {...destaque(percurso)} />
                 </span>
               </button>
             </li>

@@ -118,6 +118,57 @@ class MaquinaDeEstadosTest {
     }
 
     @Test
+    fun `leitura de rede sem velocidade vira veiculo pelo deslocamento`() {
+        val andando = rodar(paradoComCerca, Evento.SaiuDaCerca(60_000)).first
+
+        // A primeira leitura depois da cerca só dá a referência; a segunda mostra
+        // 900 m em um minuto e meio, 36 km/h.
+        val (situacao, efeitos) = rodar(
+            andando,
+            posicao(amostra(2.0, 300.0, velocidade = null, precisao = 40f)),
+            posicao(amostra(3.5, 1200.0, velocidade = null, precisao = 40f)),
+        )
+
+        assertEquals(Estado.EM_VEICULO, situacao.estado)
+        assertTrue(Efeito.Coletar(Coleta.ALTA_PRECISAO) in efeitos)
+    }
+
+    @Test
+    fun `caminhada sem velocidade na leitura continua andando`() {
+        val andando = rodar(paradoComCerca, Evento.SaiuDaCerca(60_000)).first
+
+        val (situacao, _) = rodar(
+            andando,
+            posicao(amostra(2.0, 200.0, velocidade = null, precisao = 30f)),
+            posicao(amostra(4.0, 360.0, velocidade = null, precisao = 30f)),
+            posicao(amostra(6.0, 520.0, velocidade = null, precisao = 30f)),
+        )
+
+        assertEquals(Estado.ANDANDO, situacao.estado)
+    }
+
+    @Test
+    fun `salto dentro da margem de erro ou em poucos segundos nao vira veiculo`() {
+        val andando = rodar(paradoComCerca, Evento.SaiuDaCerca(60_000)).first
+
+        // 150 m em 15 s seriam 36 km/h, mas cabem na margem de erro das duas leituras.
+        val (naMargem, _) = rodar(
+            andando,
+            posicao(amostra(2.0, 300.0, velocidade = null, precisao = 90f)),
+            posicao(amostra(2.6, 450.0, velocidade = null, precisao = 90f)),
+        )
+        assertEquals(Estado.ANDANDO, naMargem.estado)
+
+        // 400 m em 10 s: intervalo curto demais para confiar na média.
+        val (curto, _) = rodar(
+            andando,
+            posicao(amostra(2.0, 300.0, velocidade = null)),
+            posicao(amostra(2.0 + 10.0 / 60, 700.0, velocidade = null)),
+        )
+        assertEquals(Estado.ANDANDO, curto.estado)
+    }
+
+    @Test
     fun `semaforo nao encerra o percurso`() {
         val emVeiculo = rodar(paradoComCerca, Evento.MudouAtividade(Atividade.EM_VEICULO, 0)).first
 
