@@ -16,13 +16,15 @@ defmodule Farol.Application do
       {Phoenix.PubSub, name: Farol.PubSub},
       Farol.Acesso.Limite,
       Farol.Memoria,
+      {Task.Supervisor, name: Farol.Tarefas},
       FarolWeb.Endpoint
     ]
 
-    # Nos testes a limpeza é chamada à mão, dentro da transação de cada teste.
+    # Nos testes a limpeza e o encerramento de percurso são chamados à mão,
+    # dentro da transação de cada teste.
     children =
-      if Application.get_env(:farol, :limpeza_automatica, true),
-        do: children ++ [Farol.Localizacao.Limpeza],
+      if Application.get_env(:farol, :tarefas_automaticas, true),
+        do: children ++ [Farol.Localizacao.Limpeza, Farol.Percursos.Encerramento],
         else: children
 
     # See https://elixir.hexdocs.pm/Supervisor.html

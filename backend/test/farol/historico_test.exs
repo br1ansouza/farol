@@ -23,9 +23,14 @@ defmodule Farol.HistoricoTest do
     }
   end
 
+  # Dez minutos de viagem e duas posições de quem ficou parado na chegada: com
+  # mais de dez minutos no lugar, o percurso está concluído.
   defp viagem(inicio) do
     for(i <- 0..60, do: posicao(DateTime.add(inicio, i * 10, :second), i * 150)) ++
-      [posicao(DateTime.add(inicio, 900, :second), 9_000, "parado")]
+      [
+        posicao(DateTime.add(inicio, 900, :second), 9_000, "parado"),
+        posicao(DateTime.add(inicio, 1_500, :second), 9_000, "parado")
+      ]
   end
 
   test "trajeto do dia só para o próprio grupo, com intervalo limitado" do
@@ -59,14 +64,14 @@ defmodule Farol.HistoricoTest do
     {:ok, _} =
       Localizacao.registrar_lote(aparelho.id, viagem(DateTime.add(agora, -3600, :second)))
 
-    assert Repo.aggregate(Posicao, :count) == 124
+    assert Repo.aggregate(Posicao, :count) == 126
     assert length(Percursos.listar(aparelho)) == 2
 
     # Dois dias depois, a viagem de nove dias atrás passou dos dez dias.
     depois = DateTime.add(agora, 2 * 86_400, :second)
-    assert %{posicoes: 62, percursos: 1, eventos: 0, estados: 0} = Limpeza.executar(depois)
+    assert %{posicoes: 63, percursos: 1, eventos: 0, estados: 0} = Limpeza.executar(depois)
 
-    assert Repo.aggregate(Posicao, :count) == 62
+    assert Repo.aggregate(Posicao, :count) == 63
     assert length(Percursos.listar(aparelho)) == 1
     assert [_] = Acesso.eventos(aparelho)
 

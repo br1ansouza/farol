@@ -1,8 +1,14 @@
 defmodule Farol.Percursos do
   @moduledoc """
-  Detecta sozinho o início e o fim de cada percurso a partir das posições que
-  chegam, de veículo ou a pé, e guarda o resumo: duração, distância, tempo
-  parado, velocidade média e máxima e o traçado simplificado.
+  Os percursos de cada aparelho: de uma parada até a próxima, de veículo ou a
+  pé, com duração, distância, tempo parado, velocidade média e máxima e o
+  traçado simplificado.
+
+  Quem diz o que é percurso é `Farol.Percursos.Segmentacao`, a partir das
+  posições guardadas. Aqui o resultado é gravado para a leitura ser barata. O
+  que já foi gravado não é mexido, com uma exceção: o percurso mais recente de
+  cada aparelho é sempre refeito, porque o que chega depois pode mostrar que
+  ele continuou.
 
   O estado vive no banco, não em memória: reiniciar o servidor no meio de um
   percurso não perde nada.
@@ -11,54 +17,80 @@ defmodule Farol.Percursos do
   import Ecto.Query
 
   alias Farol.Acesso.Aparelho
+  alias Farol.Localizacao.Posicao
   alias Farol.Lugares
-  alias Farol.Percursos.Percurso
+  alias Farol.Percursos.{Encerramento, Percurso, Segmentacao}
   alias Farol.Repo
 
-  # Abaixo disso não é percurso: é manobra, ida até o carro ou ruído de GPS.
-  @distancia_minima_m 500
-  # ~24 km/h, o limiar que o Life360 usa.
-  @velocidade_minima_ms 6.7
-  # A pé a leitura vem da rede, mais espaçada e menos precisa: o mínimo é em
-  # distância e em tempo, e a média separa caminhada e corrida de veículo.
-  @distancia_minima_a_pe_m 400
-  @duracao_minima_a_pe_s 4 * 60
-  @media_maxima_a_pe_ms 3.5
-  # Sem posição por esse tempo, o percurso é dado por encerrado onde parou. A pé
-  # as leituras chegam com minutos de intervalo.
-  @silencio_maximo_s %{"veiculo" => 10 * 60, "a_pe" => 20 * 60}
   # Tolerância da simplificação do traçado, em graus (~10 m).
   @tolerancia_do_tracado 0.0001
-  # Leitura pior que isso não entra em distância nem em velocidade.
-  @precisao_maxima_m %{"veiculo" => 50, "a_pe" => 100}
-  # Trecho mais lento que isso entre duas leituras conta como tempo parado.
-  @velocidade_parado_ms 0.5
+  # Leitura pior que isso não diz por onde o aparelho passou.
+  @precisao_maxima_m 100
 
   @doc """
-  Recebe as posições aceitas de um lote, em qualquer ordem, e abre, estende ou
-  fecha o percurso do aparelho. Devolve os percursos concluídos por este lote.
+  Recebe as posições novas de um lote, em qualquer ordem, e atualiza os
+  percursos do aparelho. Devolve os que foram concluídos por este lote.
   """
   def acompanhar(_aparelho_id, []), do: []
 
   def acompanhar(aparelho_id, posicoes) do
-    {:ok, concluidos} =
+    mais_nova = posicoes |> Enum.map(& &1.registrada_em) |> Enum.max(DateTime)
+    {concluidos, falta_s} = atualizar(aparelho_id, mais_nova, nil)
+    Encerramento.agendar(aparelho_id, falta_s)
+    concluidos
+  end
+
+  @doc """
+  Confere se o percurso em aberto acabou: parado, o aparelho desliga o GPS e
+  para de mandar posição, e esse silêncio conta como tempo no lugar. Devolve os
+  percursos concluídos por esta conferência.
+  """
+  def conferir(aparelho_id, agora \\ DateTime.utc_now()) do
+    {concluidos, falta_s} = atualizar(aparelho_id, nil, agora)
+    Encerramento.agendar(aparelho_id, falta_s)
+    concluidos
+  end
+
+  @doc "Avisa o grupo de cada percurso concluído."
+  def anunciar(concluidos) do
+    for percurso <- concluidos do
+      FarolWeb.Endpoint.broadcast("grupo:#{percurso.grupo_id}", "percurso", %{id: percurso.id})
+    end
+
+    :ok
+  end
+
+  @doc "Aparelhos com percurso em andamento."
+  def em_andamento do
+    Repo.all(from p in Percurso, where: is_nil(p.fim_em), select: p.aparelho_id)
+  end
+
+  @doc """
+  Apaga os percursos de um aparelho e os refaz a partir das posições guardadas.
+  Não avisa ninguém: serve para corrigir o que já estava gravado.
+  """
+  def refazer(aparelho_id, agora \\ DateTime.utc_now()) do
+    {:ok, quantos} =
       Repo.transaction(fn ->
-        # Trava o aparelho: dois lotes do mesmo aparelho não disputam o mesmo percurso.
-        aparelho = Repo.one!(from a in Aparelho, where: a.id == ^aparelho_id, lock: "FOR UPDATE")
+        case travar(aparelho_id) do
+          nil ->
+            0
 
-        aberto =
-          Repo.one(from p in Percurso, where: p.aparelho_id == ^aparelho_id and is_nil(p.fim_em))
-
-        {aberto, concluidos} =
-          posicoes
-          |> Enum.sort_by(& &1.registrada_em, DateTime)
-          |> Enum.reduce({aberto, []}, &passo(aparelho, &1, &2))
-
-        _ = aberto
-        Enum.reverse(concluidos)
+          aparelho ->
+            Repo.delete_all(from p in Percurso, where: p.aparelho_id == ^aparelho_id)
+            {_concluidos, _falta_s} = derivar(aparelho, nil, agora)
+            Repo.aggregate(from(p in Percurso, where: p.aparelho_id == ^aparelho_id), :count)
+        end
       end)
 
-    concluidos
+    quantos
+  end
+
+  @doc "Refaz os percursos de todos os aparelhos. Devolve quantos percursos ficaram."
+  def refazer_todos(agora \\ DateTime.utc_now()) do
+    from(a in Aparelho, select: a.id)
+    |> Repo.all()
+    |> Enum.reduce(0, fn aparelho_id, total -> total + refazer(aparelho_id, agora) end)
   end
 
   def listar(%Aparelho{grupo_id: grupo_id}, limite \\ 50) do
@@ -72,14 +104,20 @@ defmodule Farol.Percursos do
     )
   end
 
-  @doc "Percursos concluídos de um aparelho do mesmo grupo dentro de um intervalo."
+  @doc """
+  Percursos de um aparelho do mesmo grupo dentro de um intervalo, do mais
+  antigo para o mais novo, cada um com o traçado como lista de [lon, lat]. O
+  que ainda está em andamento entra, com `fim_em` nulo.
+  """
   def do_aparelho(%Aparelho{grupo_id: grupo_id}, aparelho_id, de, ate) do
-    Repo.all(
-      from p in Percurso,
-        where: p.grupo_id == ^grupo_id and p.aparelho_id == ^aparelho_id and not is_nil(p.fim_em),
-        where: p.inicio_em < ^ate and p.fim_em >= ^de,
-        order_by: p.inicio_em
+    from(p in Percurso,
+      where: p.grupo_id == ^grupo_id and p.aparelho_id == ^aparelho_id,
+      where: p.inicio_em < ^ate and p.ultima_posicao_em >= ^de,
+      order_by: p.inicio_em,
+      select: {p, fragment("ST_AsGeoJSON(tracado, 5)")}
     )
+    |> Repo.all()
+    |> Enum.map(fn {percurso, geojson} -> {percurso, coordenadas(geojson)} end)
   end
 
   @doc "Traçado de um percurso do mesmo grupo, como lista de [lon, lat]. Outro grupo responde como inexistente."
@@ -90,213 +128,200 @@ defmodule Farol.Percursos do
              "SELECT ST_AsGeoJSON(tracado, 5) FROM percursos WHERE id = $1 AND grupo_id = $2 AND fim_em IS NOT NULL",
              [Ecto.UUID.dump!(id), Ecto.UUID.dump!(grupo_id)]
            ) do
-      {:ok, Jason.decode!(geojson)["coordinates"]}
+      {:ok, coordenadas(geojson)}
     else
       _ -> {:error, :nao_encontrado}
     end
   end
 
-  # Posição antiga, de antes do que o percurso aberto já viu (lote atrasado): ignora.
-  defp passo(
-         _aparelho,
-         %{registrada_em: em},
-         {%Percurso{ultima_posicao_em: ultima} = aberto, concluidos}
-       )
-       when not is_nil(ultima) and em <= ultima,
-       do: {aberto, concluidos}
+  defp coordenadas(nil), do: []
+  defp coordenadas(geojson), do: Jason.decode!(geojson)["coordinates"]
 
-  # Parado: o percurso aberto acabou na última posição em movimento.
-  defp passo(_aparelho, %{estado: "parado"}, {nil, concluidos}), do: {nil, concluidos}
+  defp atualizar(aparelho_id, mais_nova, agora) do
+    {:ok, resultado} =
+      Repo.transaction(fn ->
+        # Trava o aparelho: dois lotes do mesmo aparelho não refazem o mesmo percurso.
+        aparelho = travar(aparelho_id)
+        ultimo = aparelho && ultimo_de(aparelho_id)
 
-  defp passo(_aparelho, %{estado: "parado"}, {%Percurso{} = aberto, concluidos}),
-    do: {nil, juntar(fechar(aberto), concluidos)}
+        cond do
+          # Removido do grupo enquanto a conferência esperava.
+          is_nil(aparelho) -> {[], nil}
+          # Lote atrasado, de antes do que ainda pode mudar: fica só no histórico.
+          antes_da_janela?(ultimo, mais_nova) -> {[], nil}
+          true -> derivar(aparelho, ultimo, agora)
+        end
+      end)
 
-  defp passo(aparelho, posicao, {nil, concluidos}), do: {abrir(aparelho, posicao), concluidos}
+    resultado
+  end
 
-  defp passo(aparelho, posicao, {%Percurso{} = aberto, concluidos}) do
-    modo = modo_de(posicao)
+  defp travar(aparelho_id) do
+    Repo.one(from a in Aparelho, where: a.id == ^aparelho_id, lock: "FOR UPDATE")
+  end
 
-    cond do
-      # Ficou tempo demais sem notícia: o percurso anterior terminou onde parou; este é outro.
-      DateTime.diff(posicao.registrada_em, aberto.ultima_posicao_em) >
-          @silencio_maximo_s[aberto.modo] ->
-        trocar(aparelho, aberto, posicao, concluidos)
+  defp ultimo_de(aparelho_id) do
+    Repo.one(
+      from p in Percurso,
+        where: p.aparelho_id == ^aparelho_id,
+        order_by: [desc: p.inicio_em],
+        limit: 1
+    )
+  end
 
-      modo == aberto.modo ->
-        {estender(aberto, posicao), concluidos}
+  defp antes_da_janela?(%Percurso{origem_em: desde}, %DateTime{} = mais_nova),
+    do: DateTime.compare(mais_nova, desde) == :lt
 
-      # Desceu do veículo e saiu andando: o percurso de veículo acabou; a caminhada é outro.
-      modo == "a_pe" ->
-        trocar(aparelho, aberto, posicao, concluidos)
+  defp antes_da_janela?(_ultimo, _mais_nova), do: false
 
-      # Estava a pé e entrou em um veículo.
-      true ->
-        embarcar(aparelho, aberto, posicao, concluidos)
+  # Refaz do último percurso gravado em diante. A janela começa na parada de
+  # onde ele saiu: as mesmas posições dão de novo o mesmo percurso, e as que
+  # chegaram depois dizem se ele continuou, se acabou ou se já há outro.
+  defp derivar(aparelho, ultimo, agora) do
+    case leituras(aparelho.id, ultimo && ultimo.origem_em) do
+      [] ->
+        {[], nil}
+
+      leituras ->
+        %{viagens: viagens, falta_s: falta_s} =
+          Segmentacao.separar(leituras, ate(leituras, agora))
+
+        {gravar(aparelho, ultimo, viagens), falta_s}
     end
   end
 
-  # Percurso de veículo sempre começa com o aparelho "andando": é como ele sai da
-  # cerca, até a velocidade mostrar que é veículo. Se o trecho a pé foi uma
-  # caminhada de verdade, ela fica guardada e o veículo é outro percurso. Se
-  # não, era só o começo do percurso de veículo, que passa a contar desde ali.
-  defp embarcar(aparelho, aberto, posicao, concluidos) do
-    if caminhada?(resumir(aberto)) do
-      trocar(aparelho, aberto, posicao, concluidos)
-    else
-      aberto =
-        aberto
-        |> Ecto.Changeset.change(modo: "veiculo", ultima_posicao_em: posicao.registrada_em)
-        |> Repo.update!()
+  defp leituras(aparelho_id, desde) do
+    consulta =
+      from p in Posicao,
+        where: p.aparelho_id == ^aparelho_id and p.precisao_m <= ^@precisao_maxima_m,
+        order_by: [asc: p.registrada_em, asc: p.id],
+        select: %{
+          em: p.registrada_em,
+          lat: p.lat,
+          lon: p.lon,
+          precisao_m: p.precisao_m,
+          velocidade_ms: p.velocidade_ms,
+          estado: p.estado,
+          recebida_em: p.inserted_at
+        }
 
-      {aberto, concluidos}
-    end
+    Repo.all(if desde, do: where(consulta, [p], p.registrada_em >= ^desde), else: consulta)
   end
 
-  # Fecha antes de abrir: só pode haver um percurso em andamento por aparelho.
-  defp trocar(aparelho, aberto, posicao, concluidos) do
-    concluidos = juntar(fechar(aberto), concluidos)
-    {abrir(aparelho, posicao), concluidos}
+  # Até quando se sabe que o aparelho não mandou mais nada. No lote que acabou
+  # de chegar, é a última posição. Na conferência, soma o tempo desde que o
+  # servidor ouviu o aparelho pela última vez; conta desde o recebimento, e não
+  # desde o horário da posição, porque fila que subiu atrasada não é silêncio.
+  defp ate(leituras, nil), do: List.last(leituras).em
+
+  defp ate(leituras, agora) do
+    ouvido_em = leituras |> Enum.map(& &1.recebida_em) |> Enum.max(DateTime)
+    silencio_us = max(DateTime.diff(agora, ouvido_em, :microsecond), 0)
+    DateTime.add(List.last(leituras).em, silencio_us, :microsecond)
   end
 
-  defp modo_de(%{estado: "em_veiculo"}), do: "veiculo"
-  defp modo_de(%{estado: "andando"}), do: "a_pe"
+  # O primeiro percurso da janela é o último gravado, refeito; os outros são novos.
+  defp gravar(aparelho, nil, viagens), do: inserir(aparelho, viagens)
 
-  defp juntar(nil, concluidos), do: concluidos
-  defp juntar(percurso, concluidos), do: [percurso | concluidos]
-
-  defp abrir(aparelho, posicao) do
-    lugar = Lugares.em(aparelho.grupo_id, posicao.lat, posicao.lon)
-
-    Repo.insert!(%Percurso{
-      aparelho_id: aparelho.id,
-      grupo_id: aparelho.grupo_id,
-      modo: modo_de(posicao),
-      inicio_em: posicao.registrada_em,
-      ultima_posicao_em: posicao.registrada_em,
-      origem: lugar && lugar.nome
-    })
+  # Com mais posições, o que parecia percurso não chegou a ser um.
+  defp gravar(_aparelho, %Percurso{} = ultimo, []) do
+    Repo.delete!(ultimo)
+    []
   end
 
-  defp estender(aberto, posicao) do
-    aberto |> Ecto.Changeset.change(ultima_posicao_em: posicao.registrada_em) |> Repo.update!()
+  defp gravar(aparelho, %Percurso{} = ultimo, [refeito | novos]) do
+    atualizado = regravar(ultimo, refeito)
+    concluiu_agora? = is_nil(ultimo.fim_em) and not is_nil(atualizado.fim_em)
+
+    if(concluiu_agora?, do: [atualizado], else: []) ++ inserir(aparelho, novos)
   end
 
-  # Os números do percurso, calculados no banco sobre as posições em movimento.
-  defp resumir(%Percurso{} = aberto) do
-    %{rows: [[distancia, maxima, parado, fim_lon, fim_lat]]} =
-      Repo.query!(
-        """
-        WITH pontos AS (
-          SELECT ponto::geometry AS g, registrada_em, velocidade_ms,
-                 -- Máxima em janela de três leituras: um pico isolado de GPS não vira recorde.
-                 avg(velocidade_ms) OVER (ORDER BY registrada_em ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING) AS suavizada,
-                 count(velocidade_ms) OVER (ORDER BY registrada_em ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING) AS leituras,
-                 ST_Distance(ponto, lag(ponto) OVER (ORDER BY registrada_em)) AS metros,
-                 extract(epoch FROM registrada_em - lag(registrada_em) OVER (ORDER BY registrada_em)) AS segundos
-          FROM posicoes
-          WHERE aparelho_id = $1 AND estado <> 'parado' AND precisao_m <= $4
-            AND registrada_em BETWEEN $2 AND $3
-        ), linha AS (
-          SELECT ST_MakeLine(g ORDER BY registrada_em) AS g FROM pontos
+  defp inserir(aparelho, viagens) do
+    for viagem <- viagens,
+        percurso = inserir_um(aparelho, viagem),
+        not is_nil(percurso.fim_em),
+        do: percurso
+  end
+
+  defp inserir_um(aparelho, viagem) do
+    percurso =
+      %Percurso{aparelho_id: aparelho.id, grupo_id: aparelho.grupo_id}
+      |> Ecto.Changeset.change(numeros(viagem))
+      |> Ecto.Changeset.change(
+        origem: lugar(aparelho.grupo_id, viagem.saida),
+        destino: lugar(aparelho.grupo_id, viagem.chegada)
+      )
+      |> Repo.insert!()
+
+    tracar(percurso, viagem.tracado)
+    percurso
+  end
+
+  defp regravar(%Percurso{} = ultimo, viagem) do
+    mudanca = Ecto.Changeset.change(ultimo, numeros(viagem))
+
+    # O lugar só é procurado de novo se a ponta do percurso mudou.
+    mudanca =
+      mudanca
+      |> Ecto.Changeset.change(
+        if(Map.has_key?(mudanca.changes, :origem_em),
+          do: %{origem: lugar(ultimo.grupo_id, viagem.saida)},
+          else: %{}
         )
-        SELECT coalesce(ST_Length(linha.g::geography), 0),
-               (SELECT max(suavizada) FROM pontos WHERE leituras = 3),
-               (SELECT coalesce(sum(segundos), 0) FROM pontos WHERE segundos > 0 AND metros / segundos < $5),
-               ST_X(ST_EndPoint(linha.g)), ST_Y(ST_EndPoint(linha.g))
-        FROM linha
-        """,
-        [
-          Ecto.UUID.dump!(aberto.aparelho_id),
-          aberto.inicio_em,
-          aberto.ultima_posicao_em,
-          @precisao_maxima_m[aberto.modo],
-          @velocidade_parado_ms
-        ]
+      )
+      |> Ecto.Changeset.change(
+        if(Map.has_key?(mudanca.changes, :fim_em),
+          do: %{destino: lugar(ultimo.grupo_id, viagem.chegada)},
+          else: %{}
+        )
       )
 
-    duracao = DateTime.diff(aberto.ultima_posicao_em, aberto.inicio_em)
-
-    %{
-      distancia: distancia,
-      maxima: maxima,
-      parado: parado |> Decimal.new() |> Decimal.round() |> Decimal.to_integer(),
-      duracao: duracao,
-      media: if(duracao > 0, do: distancia / duracao, else: 0.0),
-      fim: fim_lat && {fim_lat, fim_lon}
-    }
-  end
-
-  defp caminhada?(%{distancia: distancia, duracao: duracao, media: media}) do
-    distancia >= @distancia_minima_a_pe_m and duracao >= @duracao_minima_a_pe_s and
-      media <= @media_maxima_a_pe_ms
-  end
-
-  # O que o percurso foi, pelos números: o modo com que ele entra no histórico,
-  # ou nil se não chegou a ser um percurso.
-  defp classificar(%Percurso{modo: "veiculo"}, resumo) do
-    if resumo.distancia >= @distancia_minima_m and
-         (resumo.maxima || 0) >= @velocidade_minima_ms and resumo.duracao > 0,
-       do: "veiculo"
-  end
-
-  defp classificar(%Percurso{modo: "a_pe"}, resumo) do
-    cond do
-      caminhada?(resumo) ->
-        "a_pe"
-
-      # Rápido demais para ser a pé: um veículo que o aparelho não reconheceu.
-      resumo.distancia >= @distancia_minima_m and resumo.media > @media_maxima_a_pe_ms ->
-        "veiculo"
-
-      true ->
-        nil
+    # Aparelho parado manda posição o dia todo e o último percurso não muda mais.
+    if mudanca.changes == %{} do
+      ultimo
+    else
+      atualizado = Repo.update!(mudanca)
+      tracar(atualizado, viagem.tracado)
+      atualizado
     end
   end
 
-  # Fecha com os números calculados no banco. Devolve nil se não chegou a ser um percurso.
-  defp fechar(%Percurso{} = aberto) do
-    resumo = resumir(aberto)
+  defp numeros(viagem) do
+    Map.take(viagem, [
+      :origem_em,
+      :inicio_em,
+      :fim_em,
+      :ultima_posicao_em,
+      :distancia_m,
+      :duracao_s,
+      :parado_s,
+      :velocidade_media_ms,
+      :velocidade_maxima_ms,
+      :modo
+    ])
+  end
 
-    case classificar(aberto, resumo) do
-      nil ->
-        Repo.delete!(aberto)
-        nil
+  defp lugar(_grupo_id, nil), do: nil
 
-      modo ->
-        destino =
-          with {lat, lon} <- resumo.fim, do: Lugares.em(aberto.grupo_id, lat, lon)
+  defp lugar(grupo_id, %{lat: lat, lon: lon, precisao: precisao}) do
+    lugar = Lugares.em(grupo_id, lat, lon, precisao)
+    lugar && lugar.nome
+  end
 
-        Repo.query!(
-          """
-          UPDATE percursos SET tracado = (
-            SELECT ST_Simplify(ST_MakeLine(ponto::geometry ORDER BY registrada_em), $5)
-            FROM posicoes
-            WHERE aparelho_id = $1 AND estado <> 'parado' AND precisao_m <= $4
-              AND registrada_em BETWEEN $2 AND $3
-          ) WHERE id = $6
-          """,
-          [
-            Ecto.UUID.dump!(aberto.aparelho_id),
-            aberto.inicio_em,
-            aberto.ultima_posicao_em,
-            @precisao_maxima_m[aberto.modo],
-            @tolerancia_do_tracado,
-            Ecto.UUID.dump!(aberto.id)
-          ]
-        )
+  defp tracar(%Percurso{id: id}, vertices) do
+    {lons, lats} = vertices |> Enum.map(fn [lon, lat] -> {lon, lat} end) |> Enum.unzip()
 
-        aberto
-        |> Ecto.Changeset.change(
-          modo: modo,
-          fim_em: aberto.ultima_posicao_em,
-          destino: destino && destino.nome,
-          distancia_m: resumo.distancia,
-          duracao_s: resumo.duracao,
-          parado_s: resumo.parado,
-          velocidade_media_ms: resumo.media,
-          velocidade_maxima_ms: resumo.maxima
-        )
-        |> Repo.update!()
-    end
+    Repo.query!(
+      """
+      UPDATE percursos SET tracado = ST_Simplify(
+        ST_SetSRID(ST_MakeLine(ARRAY(
+          SELECT ST_MakePoint(lon, lat)
+          FROM unnest($1::float8[], $2::float8[]) WITH ORDINALITY AS vertice(lon, lat, ordem)
+          ORDER BY ordem
+        )), 4326), $3)
+      WHERE id = $4
+      """,
+      [lons, lats, @tolerancia_do_tracado, Ecto.UUID.dump!(id)]
+    )
   end
 end
