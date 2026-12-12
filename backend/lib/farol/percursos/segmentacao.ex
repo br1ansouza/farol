@@ -74,18 +74,14 @@ defmodule Farol.Percursos.Segmentacao do
   `ate` é até quando se sabe que não chegou mais nada: aparelho que parou
   desliga o GPS, e o silêncio conta como tempo parado. A viagem ainda em
   andamento vem com `fim_em` nulo.
-
-  `falta_s` diz quantos segundos de silêncio ainda faltam para a última parada
-  se confirmar; nulo quando não há nada esperando.
   """
-  def separar([], _ate), do: %{viagens: [], falta_s: nil}
+  def separar([], _ate), do: []
 
   def separar(leituras, ate) do
     pontos = leituras |> Enum.map(&ponto/1) |> sem_saltos() |> List.to_tuple()
     ate_us = max(DateTime.to_unix(ate, :microsecond), elem(pontos, tuple_size(pontos) - 1).us)
-    {paradas, falta_s} = paradas(pontos, ate_us, 0, [], nil)
 
-    %{viagens: viagens(pontos, juntar(paradas)), falta_s: falta_s}
+    viagens(pontos, pontos |> paradas(ate_us, 0, []) |> juntar())
   end
 
   defp ponto(leitura) do
@@ -114,23 +110,17 @@ defmodule Farol.Percursos.Segmentacao do
 
   # Procura a parada a partir de cada leitura: enquanto as seguintes ficam em
   # volta dela, o aparelho não saiu do lugar.
-  defp paradas(pontos, _ate_us, i, achadas, falta_s) when i >= tuple_size(pontos),
-    do: {Enum.reverse(achadas), falta_s}
+  defp paradas(pontos, _ate_us, i, achadas) when i >= tuple_size(pontos),
+    do: Enum.reverse(achadas)
 
-  defp paradas(pontos, ate_us, i, achadas, falta_s) do
+  defp paradas(pontos, ate_us, i, achadas) do
     j = ate_onde_fica(pontos, i)
 
-    case veredito(pontos, i, j, ate_us) do
-      :parada ->
-        parada = parada(pontos, i, j, ate_us)
-        paradas(pontos, ate_us, parada.ate + 1, [parada | achadas], falta_s)
-
-      :movimento ->
-        paradas(pontos, ate_us, i + 1, achadas, falta_s)
-
-      # A primeira que espera é a que se confirma antes.
-      {:esperando, falta} ->
-        paradas(pontos, ate_us, i + 1, achadas, falta_s || falta)
+    if parada?(pontos, i, j, ate_us) do
+      parada = parada(pontos, i, j, ate_us)
+      paradas(pontos, ate_us, parada.ate + 1, [parada | achadas])
+    else
+      paradas(pontos, ate_us, i + 1, achadas)
     end
   end
 
@@ -144,32 +134,25 @@ defmodule Farol.Percursos.Segmentacao do
     end)
   end
 
-  defp veredito(pontos, i, j, ate_us) do
+  defp parada?(pontos, i, j, ate_us) do
     primeira = elem(pontos, i)
     ultima = elem(pontos, j)
     vista_s = segundos(primeira, ultima)
 
     cond do
       vista_s >= @parada_minima_s ->
-        :parada
+        true
 
       # Não há leitura depois: o silêncio conta como tempo parado.
       j == tuple_size(pontos) - 1 ->
-        total_s = (ate_us - primeira.us) / 1_000_000
-
-        if total_s >= @parada_minima_s,
-          do: :parada,
-          else: {:esperando, ceil(@parada_minima_s - total_s)}
+        (ate_us - primeira.us) / 1_000_000 >= @parada_minima_s
 
       true ->
         seguinte = elem(pontos, j + 1)
 
-        cond do
-          segundos(primeira, seguinte) < @parada_minima_s -> :movimento
-          vista_s >= @permanencia_vista_s -> :parada
-          rapidez(ultima, seguinte) < @velocidade_de_buraco_ms -> :parada
-          true -> :movimento
-        end
+        segundos(primeira, seguinte) >= @parada_minima_s and
+          (vista_s >= @permanencia_vista_s or
+             rapidez(ultima, seguinte) < @velocidade_de_buraco_ms)
     end
   end
 

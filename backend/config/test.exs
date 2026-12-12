@@ -21,8 +21,7 @@ config :farol, FarolWeb.Endpoint,
   secret_key_base: "ScoSqJIBUffGSUzKy9mKhlid0uMg5S/rwQkNcbbk/h6DV4aU49jA++WMc8A/fq4p",
   server: false
 
-# A limpeza e o encerramento de percurso não rodam sozinhos nos testes.
-config :farol, tarefas_automaticas: false
+config :farol, limpeza_automatica: false
 
 # Print only warnings and errors during test
 config :logger, level: :warning

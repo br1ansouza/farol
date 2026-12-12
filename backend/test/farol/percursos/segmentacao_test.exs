@@ -68,7 +68,7 @@ defmodule Farol.Percursos.SegmentacaoTest do
       # 9 km em dez minutos, depois quatro minutos de GPS parado e mais nada.
       leituras = de_carro(0, 0, 9_000) ++ parado(605, 840, 9_000)
 
-      assert %{viagens: [viagem], falta_s: nil} = separar(leituras, 1_300)
+      assert [viagem] = separar(leituras, 1_300)
       assert viagem.modo == "veiculo"
       assert_in_delta segundos(viagem.inicio_em), 0, 1
       assert_in_delta segundos(viagem.fim_em), 600, 6
@@ -82,10 +82,9 @@ defmodule Farol.Percursos.SegmentacaoTest do
       leituras = de_carro(0, 0, 9_000) ++ parado(605, 840, 9_000)
 
       # Chegou há sete minutos (leituras até 14:00, mais três de silêncio).
-      assert %{viagens: [viagem], falta_s: falta} = separar(leituras, 1_020)
+      assert [viagem] = separar(leituras, 1_020)
       assert viagem.fim_em == nil
       assert_in_delta viagem.distancia_m, 9_000, 50
-      assert_in_delta falta, 180, 10
     end
 
     test "parada curta no caminho não corta a viagem e conta como tempo parado" do
@@ -96,7 +95,7 @@ defmodule Farol.Percursos.SegmentacaoTest do
           parado(405, 640, 6_000) ++
           de_carro(800, 6_600, 12_000)
 
-      assert %{viagens: [viagem]} = separar(leituras, 3_000)
+      assert [viagem] = separar(leituras, 3_000)
       assert_in_delta viagem.distancia_m, 12_000, 60
       assert_in_delta viagem.duracao_s, 1_160, 10
       assert_in_delta viagem.parado_s, 240, 15
@@ -106,7 +105,7 @@ defmodule Farol.Percursos.SegmentacaoTest do
       # Doze minutos sem leitura nenhuma, e o aparelho reaparece 6 km adiante.
       leituras = de_carro(0, 0, 3_000) ++ de_carro(920, 9_000, 12_000)
 
-      assert %{viagens: [viagem]} = separar(leituras, 3_000)
+      assert [viagem] = separar(leituras, 3_000)
       assert_in_delta viagem.distancia_m, 12_000, 60
       assert_in_delta viagem.duracao_s, 1_120, 10
     end
@@ -115,7 +114,7 @@ defmodule Farol.Percursos.SegmentacaoTest do
       viagem = de_carro(0, 0, 9_000)
       com_pico = List.update_at(viagem, 20, &%{&1 | velocidade_ms: 90.0})
 
-      assert %{viagens: [viagem]} = separar(com_pico ++ parado(605, 840, 9_000), 1_300)
+      assert [viagem] = separar(com_pico ++ parado(605, 840, 9_000), 1_300)
       # (15 + 90 + 15) / 3 = 40: o pico entra na janela, mas sozinho não vale 90.
       assert_in_delta viagem.velocidade_maxima_ms, 40.0, 0.1
     end
@@ -124,7 +123,7 @@ defmodule Farol.Percursos.SegmentacaoTest do
       viagem = de_carro(0, 0, 9_000)
       torta = List.update_at(viagem, 30, &%{&1 | lon: &1.lon + 0.05})
 
-      assert %{viagens: [viagem]} = separar(torta ++ parado(605, 840, 9_000), 1_300)
+      assert [viagem] = separar(torta ++ parado(605, 840, 9_000), 1_300)
       assert_in_delta viagem.distancia_m, 9_000, 50
     end
 
@@ -132,7 +131,7 @@ defmodule Farol.Percursos.SegmentacaoTest do
       # O aparelho diz "parado" a viagem inteira e "em veículo" durante a parada.
       viagem = Enum.map(de_carro(0, 0, 9_000), &%{&1 | estado: "parado"})
 
-      assert %{viagens: [viagem]} = separar(viagem ++ parado(605, 840, 9_000), 1_300)
+      assert [viagem] = separar(viagem ++ parado(605, 840, 9_000), 1_300)
       assert_in_delta viagem.distancia_m, 9_000, 50
       assert_in_delta viagem.duracao_s, 600, 6
     end
@@ -148,7 +147,7 @@ defmodule Farol.Percursos.SegmentacaoTest do
           de_carro(1_860, 8_300, 0) ++
           parado(2_420, 2_660, 0)
 
-      assert %{viagens: [ida, volta], falta_s: nil} = separar(leituras, 3_300)
+      assert [ida, volta] = separar(leituras, 3_300)
 
       assert_in_delta ida.distancia_m, 9_000, 50
       assert_in_delta ida.duracao_s, 600, 6
@@ -176,7 +175,7 @@ defmodule Farol.Percursos.SegmentacaoTest do
 
       leituras = de_carro(0, 0, 9_000) ++ mercado ++ de_carro(3_010, 9_000, 0)
 
-      assert %{viagens: [ida, volta]} = separar(leituras, 3_620)
+      assert [ida, volta] = separar(leituras, 3_620)
       assert_in_delta ida.distancia_m, 9_000, 120
       assert_in_delta volta.distancia_m, 9_000, 120
       assert volta.fim_em == nil
@@ -191,7 +190,7 @@ defmodule Farol.Percursos.SegmentacaoTest do
 
       leituras = em_casa ++ de_carro(11_000, 1_200, 9_000) ++ parado(11_525, 11_760, 9_000)
 
-      assert %{viagens: [viagem]} = separar(leituras, 12_400)
+      assert [viagem] = separar(leituras, 12_400)
       assert_in_delta viagem.distancia_m, 9_000, 60
       # 1,2 km a 15 m/s: saiu uns 80 s antes da primeira leitura.
       assert_in_delta segundos(viagem.inicio_em), 10_920, 5
@@ -206,7 +205,7 @@ defmodule Farol.Percursos.SegmentacaoTest do
       # Dez minutos andando, cinco parado numa esquina sem leitura nova, mais dez.
       leituras = a_pe(0, 0, 10) ++ a_pe(900, 800, 10) ++ parado(1_510, 1_750, 1_600, passo: 60)
 
-      assert %{viagens: [viagem]} = separar(leituras, 2_300)
+      assert [viagem] = separar(leituras, 2_300)
       assert viagem.modo == "a_pe"
       assert_in_delta viagem.distancia_m, 1_600, 30
       assert_in_delta viagem.duracao_s, 1_500, 15
@@ -217,14 +216,14 @@ defmodule Farol.Percursos.SegmentacaoTest do
     test "ida a pé até a esquina não é percurso" do
       leituras = a_pe(0, 0, 3) ++ parado(240, 480, 240, passo: 60)
 
-      assert %{viagens: []} = separar(leituras, 1_200)
+      assert [] = separar(leituras, 1_200)
     end
 
     test "trajeto rápido sem velocidade informada entra como veículo" do
       # Ônibus que o aparelho não reconheceu: leituras de rede a 10 m/s.
       leituras = a_pe(0, 0, 10, por_minuto: 600) ++ parado(660, 900, 6_000, passo: 60)
 
-      assert %{viagens: [viagem]} = separar(leituras, 1_500)
+      assert [viagem] = separar(leituras, 1_500)
       assert viagem.modo == "veiculo"
       assert viagem.velocidade_maxima_ms == nil
     end
@@ -236,7 +235,7 @@ defmodule Farol.Percursos.SegmentacaoTest do
           leitura(i * 5 + 0.2, i * 12.5, velocidade: if(rem(i, 8) < 3, do: 5.0, else: 1.0))
         end
 
-      assert %{viagens: [viagem]} = separar(lento ++ parado(1_205, 1_440, 3_000), 1_900)
+      assert [viagem] = separar(lento ++ parado(1_205, 1_440, 3_000), 1_900)
       assert viagem.modo == "veiculo"
     end
   end
@@ -251,17 +250,17 @@ defmodule Farol.Percursos.SegmentacaoTest do
           leitura(i * 1_800 + 0.5, fora, precisao: 60.0, estado: "parado", leste: rem(i * 53, 90))
         end
 
-      assert %{viagens: [], falta_s: nil} = separar(em_casa, 40 * 1_800 + 700)
+      assert [] = separar(em_casa, 40 * 1_800 + 700)
     end
 
     test "manobra curta de carro" do
       leituras = parado(0, 600, 0) ++ de_carro(700, 150, 420, 6.0) ++ parado(760, 1_400, 420)
 
-      assert %{viagens: []} = separar(leituras, 2_000)
+      assert [] = separar(leituras, 2_000)
     end
 
     test "sem leitura nenhuma" do
-      assert %{viagens: [], falta_s: nil} = Segmentacao.separar([], @inicio)
+      assert [] = Segmentacao.separar([], @inicio)
     end
   end
 
@@ -269,13 +268,13 @@ defmodule Farol.Percursos.SegmentacaoTest do
     test "parada dada pelo silêncio é desfeita se o aparelho seguia viagem" do
       # O aparelho ficou sem rede no meio do caminho: para o servidor, silêncio.
       antes = de_carro(0, 0, 4_500)
-      assert %{viagens: [cortada]} = separar(antes, 300 + 700)
+      assert [cortada] = separar(antes, 300 + 700)
       assert cortada.fim_em != nil
       assert_in_delta cortada.distancia_m, 4_500, 50
 
       # A fila sobe depois: ele nunca parou.
       depois = de_carro(305, 4_575, 9_000) ++ parado(605, 840, 9_000)
-      assert %{viagens: [inteira]} = separar(antes ++ depois, 1_300)
+      assert [inteira] = separar(antes ++ depois, 1_300)
       assert_in_delta inteira.distancia_m, 9_000, 50
       assert inteira.origem_em == cortada.origem_em
     end
@@ -288,10 +287,10 @@ defmodule Farol.Percursos.SegmentacaoTest do
            parado(2_420, 2_660, 0))
         |> Enum.sort_by(& &1.em, DateTime)
 
-      assert %{viagens: [_ida, volta]} = separar(leituras, 3_300)
+      assert [_ida, volta] = separar(leituras, 3_300)
 
       janela = Enum.filter(leituras, &(DateTime.compare(&1.em, volta.origem_em) != :lt))
-      assert %{viagens: [de_novo]} = separar(janela, 3_300)
+      assert [de_novo] = separar(janela, 3_300)
       assert de_novo == volta
     end
   end
@@ -323,7 +322,7 @@ defmodule Farol.Percursos.SegmentacaoTest do
 
         ate = DateTime.add(List.last(leituras).em, 20 * 60, :second)
 
-        assert %{viagens: viagens, falta_s: nil} = Segmentacao.separar(leituras, ate)
+        viagens = Segmentacao.separar(leituras, ate)
         assert Enum.map(viagens, & &1.modo) == ["veiculo", "veiculo", "a_pe", "a_pe", "veiculo"]
 
         [ida, volta, a_padaria, da_padaria, primeira_perna, segunda_perna] = reais
