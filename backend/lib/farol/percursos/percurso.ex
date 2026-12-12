@@ -7,6 +7,9 @@ defmodule Farol.Percursos.Percurso do
   @timestamps_opts [type: :utc_datetime_usec]
 
   schema "percursos" do
+    # Quando o aparelho chegou à parada de onde este percurso saiu. Refazer a
+    # partir das posições desse instante em diante dá de novo este percurso.
+    field :origem_em, :utc_datetime_usec
     field :inicio_em, :utc_datetime_usec
     field :fim_em, :utc_datetime_usec
     field :ultima_posicao_em, :utc_datetime_usec
