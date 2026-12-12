@@ -19,7 +19,7 @@ defmodule Farol.Percursos do
   alias Farol.Acesso.Aparelho
   alias Farol.Localizacao.Posicao
   alias Farol.Lugares
-  alias Farol.Percursos.{Percurso, Segmentacao}
+  alias Farol.Percursos.{Encerramento, Percurso, Segmentacao}
   alias Farol.Repo
 
   # Tolerância da simplificação do traçado, em graus (~10 m).
@@ -35,7 +35,8 @@ defmodule Farol.Percursos do
 
   def acompanhar(aparelho_id, posicoes) do
     mais_nova = posicoes |> Enum.map(& &1.registrada_em) |> Enum.max(DateTime)
-    {concluidos, _falta_s} = atualizar(aparelho_id, mais_nova, nil)
+    {concluidos, falta_s} = atualizar(aparelho_id, mais_nova, nil)
+    Encerramento.agendar(aparelho_id, falta_s)
     concluidos
   end
 
@@ -45,7 +46,8 @@ defmodule Farol.Percursos do
   percursos concluídos por esta conferência.
   """
   def conferir(aparelho_id, agora \\ DateTime.utc_now()) do
-    {concluidos, _falta_s} = atualizar(aparelho_id, nil, agora)
+    {concluidos, falta_s} = atualizar(aparelho_id, nil, agora)
+    Encerramento.agendar(aparelho_id, falta_s)
     concluidos
   end
 
@@ -56,6 +58,11 @@ defmodule Farol.Percursos do
     end
 
     :ok
+  end
+
+  @doc "Aparelhos com percurso em andamento."
+  def em_andamento do
+    Repo.all(from p in Percurso, where: is_nil(p.fim_em), select: p.aparelho_id)
   end
 
   @doc """
