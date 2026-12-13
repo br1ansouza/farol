@@ -7,7 +7,17 @@ import { createPortal } from 'react-dom';
 import { Avatar } from '@/components/Avatar';
 import { semSinal } from '@/lib/estado';
 import type { Aparelho } from '@/lib/grupo';
-import { desenhar, FONTE_DE_LUGARES, FONTE_DO_TRACADO, mapa } from '@/lib/mapa';
+import {
+  CAMADA_DO_CONTORNO,
+  CAMADA_DO_DESTAQUE,
+  CAMADA_DOS_PERCURSOS,
+  desenhar,
+  FONTE_DAS_PONTAS,
+  FONTE_DE_LUGARES,
+  FONTE_DE_PERCURSOS,
+  FONTE_DO_DESTAQUE,
+  mapa,
+} from '@/lib/mapa';
 
 interface Props {
   aparelhos: Aparelho[];
@@ -77,10 +87,13 @@ function realcarRuas(instancia: Instancia) {
   }
 }
 
-/** Lugares por baixo, traçado por cima; os aparelhos são marcadores HTML acima de tudo. */
+/** Lugares por baixo, percursos por cima; os aparelhos são marcadores HTML acima de tudo. */
 function adicionarCamadas(instancia: Instancia) {
-  const cor = temaEscuro() ? '#edeef0' : '#1c2024';
+  const tinta = temaEscuro() ? '#edeef0' : '#1c2024';
+  const fundo = temaEscuro() ? '#18191b' : '#ffffff';
   const vazio = { type: 'FeatureCollection' as const, features: [] };
+  const arredondada = { 'line-cap': 'round' as const, 'line-join': 'round' as const };
+  mapa.definirCores({ tinta, fundo });
 
   instancia.addSource(FONTE_DE_LUGARES, { type: 'geojson', data: vazio });
   instancia.addLayer({
@@ -96,13 +109,52 @@ function adicionarCamadas(instancia: Instancia) {
     paint: { 'line-color': '#b0b4ba', 'line-width': 1.5 },
   });
 
-  instancia.addSource(FONTE_DO_TRACADO, { type: 'geojson', data: vazio });
+  instancia.addSource(FONTE_DE_PERCURSOS, { type: 'geojson', data: vazio });
   instancia.addLayer({
-    id: 'tracado',
+    id: CAMADA_DOS_PERCURSOS,
     type: 'line',
-    source: FONTE_DO_TRACADO,
-    layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': cor, 'line-width': 3 },
+    source: FONTE_DE_PERCURSOS,
+    layout: arredondada,
+    paint: {
+      'line-color': tinta,
+      'line-width': 3,
+      'line-opacity': 0.9,
+      'line-opacity-transition': { duration: 250 },
+    },
+  });
+
+  // O destaque é revelado pela cor ao longo da linha, o que pede a medida dela.
+  instancia.addSource(FONTE_DO_DESTAQUE, { type: 'geojson', data: vazio, lineMetrics: true });
+  instancia.addLayer({
+    id: CAMADA_DO_CONTORNO,
+    type: 'line',
+    source: FONTE_DO_DESTAQUE,
+    layout: arredondada,
+    paint: { 'line-color': fundo, 'line-width': 9, 'line-opacity': 0.55 },
+  });
+  instancia.addLayer({
+    id: CAMADA_DO_DESTAQUE,
+    type: 'line',
+    source: FONTE_DO_DESTAQUE,
+    layout: arredondada,
+    paint: {
+      'line-width': 4.5,
+      'line-gradient': ['interpolate', ['linear'], ['line-progress'], 0, tinta, 1, tinta],
+    },
+  });
+
+  // A saída é um anel; a chegada, um ponto cheio.
+  instancia.addSource(FONTE_DAS_PONTAS, { type: 'geojson', data: vazio });
+  instancia.addLayer({
+    id: 'pontas',
+    type: 'circle',
+    source: FONTE_DAS_PONTAS,
+    paint: {
+      'circle-radius': 5.5,
+      'circle-color': ['match', ['get', 'tipo'], 'chegada', tinta, fundo],
+      'circle-stroke-color': tinta,
+      'circle-stroke-width': 2.5,
+    },
   });
 
   desenhar();
