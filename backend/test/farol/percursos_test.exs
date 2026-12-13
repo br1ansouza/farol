@@ -238,6 +238,24 @@ defmodule Farol.PercursosTest do
     assert_in_delta inteiro.duracao_s, 600, 6
   end
 
+  test "ler os percursos do grupo fecha o de quem parou em silêncio e avisa o grupo" do
+    %{aparelho: aparelho} = grupo_fixture()
+    FarolWeb.Endpoint.subscribe("grupo:#{aparelho.grupo_id}")
+    ida(aparelho)
+
+    # O servidor acabou de ouvir o aparelho: ainda pode ser só uma pausa.
+    assert Percursos.conferir_do_grupo(aparelho) == :ok
+    assert Percursos.listar(aparelho) == []
+    refute_receive %Phoenix.Socket.Broadcast{event: "percurso"}
+
+    daqui_a_pouco = DateTime.add(DateTime.utc_now(), 7 * 60, :second)
+    assert Percursos.conferir_do_grupo(aparelho, daqui_a_pouco) == :ok
+
+    assert [{percurso, _}] = Percursos.listar(aparelho)
+    id = percurso.id
+    assert_receive %Phoenix.Socket.Broadcast{event: "percurso", payload: %{id: ^id}}
+  end
+
   test "refazer reconstrói os percursos a partir das posições guardadas" do
     %{aparelho: aparelho} = grupo_fixture()
 

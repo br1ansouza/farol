@@ -19,7 +19,7 @@ defmodule Farol.Percursos do
   alias Farol.Acesso.Aparelho
   alias Farol.Localizacao.Posicao
   alias Farol.Lugares
-  alias Farol.Percursos.{Encerramento, Percurso, Segmentacao}
+  alias Farol.Percursos.{Percurso, Segmentacao}
   alias Farol.Repo
 
   # Tolerância da simplificação do traçado, em graus (~10 m).
@@ -35,9 +35,7 @@ defmodule Farol.Percursos do
 
   def acompanhar(aparelho_id, posicoes) do
     mais_nova = posicoes |> Enum.map(& &1.registrada_em) |> Enum.max(DateTime)
-    {concluidos, falta_s} = atualizar(aparelho_id, mais_nova, nil)
-    Encerramento.agendar(aparelho_id, falta_s)
-    concluidos
+    atualizar(aparelho_id, mais_nova, nil)
   end
 
   @doc """
@@ -46,9 +44,27 @@ defmodule Farol.Percursos do
   percursos concluídos por esta conferência.
   """
   def conferir(aparelho_id, agora \\ DateTime.utc_now()) do
-    {concluidos, falta_s} = atualizar(aparelho_id, nil, agora)
-    Encerramento.agendar(aparelho_id, falta_s)
-    concluidos
+    atualizar(aparelho_id, nil, agora)
+  end
+
+  @doc """
+  Confere os percursos em andamento do grupo de quem está sem se mover há
+  tempo de parada, e avisa o grupo dos que acabaram.
+
+  Roda quando alguém vai ler os percursos, e não num relógio: o banco hospedado
+  dorme sem uso e cobra por hora acordado, e fechar o percurso de quem ninguém
+  está olhando pode esperar a próxima posição do aparelho.
+  """
+  def conferir_do_grupo(%Aparelho{grupo_id: grupo_id}, agora \\ DateTime.utc_now()) do
+    limite = DateTime.add(agora, -Segmentacao.parada_minima_s(), :second)
+
+    from(p in Percurso,
+      where: p.grupo_id == ^grupo_id and is_nil(p.fim_em) and p.ultima_posicao_em < ^limite,
+      select: p.aparelho_id
+    )
+    |> Repo.all()
+    |> Enum.flat_map(&conferir(&1, agora))
+    |> anunciar()
   end
 
   @doc "Avisa o grupo de cada percurso concluído."
@@ -58,11 +74,6 @@ defmodule Farol.Percursos do
     end
 
     :ok
-  end
-
-  @doc "Aparelhos com percurso em andamento."
-  def em_andamento do
-    Repo.all(from p in Percurso, where: is_nil(p.fim_em), select: p.aparelho_id)
   end
 
   @doc """
@@ -78,7 +89,7 @@ defmodule Farol.Percursos do
 
           aparelho ->
             Repo.delete_all(from p in Percurso, where: p.aparelho_id == ^aparelho_id)
-            {_concluidos, _falta_s} = derivar(aparelho, nil, agora)
+            derivar(aparelho, nil, agora)
             Repo.aggregate(from(p in Percurso, where: p.aparelho_id == ^aparelho_id), :count)
         end
       end)
@@ -145,10 +156,10 @@ defmodule Farol.Percursos do
         ultimo = aparelho && ultimo_de(aparelho_id)
 
         cond do
-          # Removido do grupo enquanto a conferência esperava.
-          is_nil(aparelho) -> {[], nil}
+          # Removido do grupo entre a leitura e a conferência.
+          is_nil(aparelho) -> []
           # Lote atrasado, de antes do que ainda pode mudar: fica só no histórico.
-          antes_da_janela?(ultimo, mais_nova) -> {[], nil}
+          antes_da_janela?(ultimo, mais_nova) -> []
           true -> derivar(aparelho, ultimo, agora)
         end
       end)
@@ -179,14 +190,8 @@ defmodule Farol.Percursos do
   # chegaram depois dizem se ele continuou, se acabou ou se já há outro.
   defp derivar(aparelho, ultimo, agora) do
     case leituras(aparelho.id, ultimo && ultimo.origem_em) do
-      [] ->
-        {[], nil}
-
-      leituras ->
-        %{viagens: viagens, falta_s: falta_s} =
-          Segmentacao.separar(leituras, ate(leituras, agora))
-
-        {gravar(aparelho, ultimo, viagens), falta_s}
+      [] -> []
+      leituras -> gravar(aparelho, ultimo, Segmentacao.separar(leituras, ate(leituras, agora)))
     end
   end
 

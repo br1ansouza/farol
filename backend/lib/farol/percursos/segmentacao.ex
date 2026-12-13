@@ -38,6 +38,9 @@ defmodule Farol.Percursos.Segmentacao do
   @janela_do_ritmo_s 3 * 60
   @ritmo_minimo_ms 1.0
   @ritmo_padrao_ms 8.0
+  @atraso_da_cerca_s 150
+  # ~50 km/h: mais que isso, na cidade, o trecho sem leitura não foi feito.
+  @ritmo_urbano_ms 14.0
   # Leitura a menos que isto da anterior não entra na distância: parado, o GPS
   # treme alguns metros, e a soma desse tremor não é caminho percorrido.
   @passo_minimo_m 15
@@ -48,7 +51,7 @@ defmodule Farol.Percursos.Segmentacao do
   @pausa_minima_s 20
   # ~24 km/h, o limiar que o Life360 usa: ninguém anda a pé nessa velocidade.
   @velocidade_de_veiculo_ms 6.7
-  # ~12 km/h de média separa caminhada e corrida de veículo.
+  # ~12 km/h de ritmo, sem contar o tempo parado, separa caminhada e corrida de veículo.
   @media_maxima_a_pe_ms 3.5
   # Quem caminha não passa disto (~11 km/h) nem por um instante; veículo em
   # trânsito lento passa. Só aqui o estado informado pelo aparelho é ouvido.
@@ -74,18 +77,14 @@ defmodule Farol.Percursos.Segmentacao do
   `ate` é até quando se sabe que não chegou mais nada: aparelho que parou
   desliga o GPS, e o silêncio conta como tempo parado. A viagem ainda em
   andamento vem com `fim_em` nulo.
-
-  `falta_s` diz quantos segundos de silêncio ainda faltam para a última parada
-  se confirmar; nulo quando não há nada esperando.
   """
-  def separar([], _ate), do: %{viagens: [], falta_s: nil}
+  def separar([], _ate), do: []
 
   def separar(leituras, ate) do
     pontos = leituras |> Enum.map(&ponto/1) |> sem_saltos() |> List.to_tuple()
     ate_us = max(DateTime.to_unix(ate, :microsecond), elem(pontos, tuple_size(pontos) - 1).us)
-    {paradas, falta_s} = paradas(pontos, ate_us, 0, [], nil)
 
-    %{viagens: viagens(pontos, juntar(paradas)), falta_s: falta_s}
+    viagens(pontos, pontos |> paradas(ate_us, 0, []) |> juntar())
   end
 
   defp ponto(leitura) do
@@ -114,23 +113,17 @@ defmodule Farol.Percursos.Segmentacao do
 
   # Procura a parada a partir de cada leitura: enquanto as seguintes ficam em
   # volta dela, o aparelho não saiu do lugar.
-  defp paradas(pontos, _ate_us, i, achadas, falta_s) when i >= tuple_size(pontos),
-    do: {Enum.reverse(achadas), falta_s}
+  defp paradas(pontos, _ate_us, i, achadas) when i >= tuple_size(pontos),
+    do: Enum.reverse(achadas)
 
-  defp paradas(pontos, ate_us, i, achadas, falta_s) do
+  defp paradas(pontos, ate_us, i, achadas) do
     j = ate_onde_fica(pontos, i)
 
-    case veredito(pontos, i, j, ate_us) do
-      :parada ->
-        parada = parada(pontos, i, j, ate_us)
-        paradas(pontos, ate_us, parada.ate + 1, [parada | achadas], falta_s)
-
-      :movimento ->
-        paradas(pontos, ate_us, i + 1, achadas, falta_s)
-
-      # A primeira que espera é a que se confirma antes.
-      {:esperando, falta} ->
-        paradas(pontos, ate_us, i + 1, achadas, falta_s || falta)
+    if parada?(pontos, i, j, ate_us) do
+      parada = parada(pontos, i, j, ate_us)
+      paradas(pontos, ate_us, parada.ate + 1, [parada | achadas])
+    else
+      paradas(pontos, ate_us, i + 1, achadas)
     end
   end
 
@@ -144,32 +137,25 @@ defmodule Farol.Percursos.Segmentacao do
     end)
   end
 
-  defp veredito(pontos, i, j, ate_us) do
+  defp parada?(pontos, i, j, ate_us) do
     primeira = elem(pontos, i)
     ultima = elem(pontos, j)
     vista_s = segundos(primeira, ultima)
 
     cond do
       vista_s >= @parada_minima_s ->
-        :parada
+        true
 
       # Não há leitura depois: o silêncio conta como tempo parado.
       j == tuple_size(pontos) - 1 ->
-        total_s = (ate_us - primeira.us) / 1_000_000
-
-        if total_s >= @parada_minima_s,
-          do: :parada,
-          else: {:esperando, ceil(@parada_minima_s - total_s)}
+        (ate_us - primeira.us) / 1_000_000 >= @parada_minima_s
 
       true ->
         seguinte = elem(pontos, j + 1)
 
-        cond do
-          segundos(primeira, seguinte) < @parada_minima_s -> :movimento
-          vista_s >= @permanencia_vista_s -> :parada
-          rapidez(ultima, seguinte) < @velocidade_de_buraco_ms -> :parada
-          true -> :movimento
-        end
+        segundos(primeira, seguinte) >= @parada_minima_s and
+          (vista_s >= @permanencia_vista_s or
+             rapidez(ultima, seguinte) < @velocidade_de_buraco_ms)
     end
   end
 
@@ -222,7 +208,8 @@ defmodule Farol.Percursos.Segmentacao do
     Enum.find(em_volta..chegada//-1, chegada, fn k ->
       ponto = elem(pontos, k)
 
-      metros(ponto, centro) <= @raio_de_chegada_m or
+      # Leitura imprecisa perto do ponto não é sinal de que o aparelho saiu.
+      metros(ponto, centro) <= @raio_de_chegada_m + ponto.precisao or
         segundos(ponto, fora) > @saida_maxima_s
     end)
   end
@@ -277,6 +264,10 @@ defmodule Farol.Percursos.Segmentacao do
     duracao = max(chegada.us - partida.us, 0) / 1_000_000
     media = if duracao > 0, do: distancia / duracao, else: 0.0
     maxima = maxima(movimento)
+    parado = tempo_em_pausa(movimento)
+    # A pé ou de veículo se decide pelo ritmo enquanto andava: o tempo parado no
+    # caminho, ou já no destino, não faz de uma viagem de carro uma caminhada.
+    ritmo = distancia / max(duracao - parado, 1.0)
 
     %{
       origem_em: partida.parado_desde,
@@ -285,10 +276,10 @@ defmodule Farol.Percursos.Segmentacao do
       ultima_posicao_em: chegada.ultima_em,
       distancia_m: distancia,
       duracao_s: trunc(duracao),
-      parado_s: tempo_em_pausa(movimento),
+      parado_s: parado,
       velocidade_media_ms: media,
       velocidade_maxima_ms: maxima,
-      modo: modo(movimento, media, maxima),
+      modo: modo(movimento, ritmo, maxima),
       tracado: Enum.map(tracado, &[&1.lon, &1.lat]),
       saida: partida.lugar,
       chegada: chegada.lugar,
@@ -302,7 +293,8 @@ defmodule Farol.Percursos.Segmentacao do
 
   defp partida(origem, pontos, [primeira | _] = movimento) do
     ultima_na_origem = elem(pontos, origem.ate)
-    ida_s = metros(origem.centro, primeira) / ritmo_inicial(movimento)
+    trecho = metros(origem.centro, primeira)
+    ida_s = trecho / ritmo_do_trecho(trecho, movimento)
 
     %{
       parado_desde: elem(pontos, origem.de).em,
@@ -322,6 +314,17 @@ defmodule Farol.Percursos.Segmentacao do
     %{em: primeira.em, ultima_em: primeira.em, us: primeira.us, lugar: destino.centro}
   end
 
+  # O trecho sem leitura, da parada até a primeira leitura, foi feito pelo menos
+  # no ritmo que as leituras seguintes mostram. E, como a cerca do aparelho
+  # costuma avisar a saída em dois ou três minutos, uma primeira leitura já longe
+  # diz que ele saiu depressa, mesmo que tenha andado devagar depois.
+  defp ritmo_do_trecho(trecho, movimento) do
+    pela_cerca = min((trecho - @raio_da_parada_m) / @atraso_da_cerca_s, @ritmo_urbano_ms)
+    max(ritmo_inicial(movimento), pela_cerca)
+  end
+
+  # O ritmo dos primeiros minutos, sem contar o tempo parado: quem chega logo
+  # depois da primeira leitura não andou devagar, só parou.
   defp ritmo_inicial([primeira | resto]) do
     janela =
       case Enum.take_while(resto, &(segundos(primeira, &1) <= @janela_do_ritmo_s)) do
@@ -329,14 +332,27 @@ defmodule Farol.Percursos.Segmentacao do
         proximas -> proximas
       end
 
-    tempo = if janela == [], do: 0.0, else: segundos(primeira, List.last(janela))
+    {metros, tempo} =
+      [primeira | janela]
+      |> Enum.chunk_every(2, 1, :discard)
+      |> Enum.filter(fn [a, b] -> em_movimento?(a, b) end)
+      |> Enum.reduce({0.0, 0.0}, fn [a, b], {metros, tempo} ->
+        {metros + metros(a, b), tempo + segundos(a, b)}
+      end)
 
     cond do
-      tempo > 0 -> max(comprimento([primeira | janela]) / tempo, @ritmo_minimo_ms)
+      tempo > 0 -> max(metros / tempo, @ritmo_minimo_ms)
       is_number(primeira.velocidade) -> max(primeira.velocidade, @ritmo_minimo_ms)
       true -> @ritmo_padrao_ms
     end
   end
+
+  # Com GPS, vale a velocidade que ele informa: parado, a posição treme e o
+  # deslocamento entre duas leituras engana.
+  defp em_movimento?(_a, %{velocidade: velocidade}) when is_number(velocidade),
+    do: velocidade >= @ritmo_minimo_ms
+
+  defp em_movimento?(a, b), do: rapidez(a, b) >= @media_minima_a_pe_ms
 
   # O caminho começa onde o aparelho estava parado e termina onde ele parou.
   defp caminho(origem, movimento, destino) do
@@ -396,12 +412,12 @@ defmodule Farol.Percursos.Segmentacao do
     if tempo >= @pausa_minima_s, do: tempo, else: 0.0
   end
 
-  defp modo(movimento, media, maxima) do
+  defp modo(movimento, ritmo, maxima) do
     pico = max(maxima || 0.0, maior_deslocamento(movimento))
     dito_em_veiculo? = Enum.count(movimento, & &1.em_veiculo) * 2 >= length(movimento)
 
     veiculo? =
-      pico >= @velocidade_de_veiculo_ms or media > @media_maxima_a_pe_ms or
+      pico >= @velocidade_de_veiculo_ms or ritmo > @media_maxima_a_pe_ms or
         (dito_em_veiculo? and pico > @pico_maximo_a_pe_ms)
 
     if veiculo?, do: "veiculo", else: "a_pe"

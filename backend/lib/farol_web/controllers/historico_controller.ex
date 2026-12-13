@@ -13,6 +13,9 @@ defmodule FarolWeb.HistoricoController do
     with {:ok, de, _} <- DateTime.from_iso8601(de),
          {:ok, ate, _} <- DateTime.from_iso8601(ate),
          {:ok, pontos} <- Historico.trajeto(aparelho, id, de, ate) do
+      # Quem parou e ficou em silêncio tem o percurso fechado agora, antes de listar.
+      Percursos.conferir_do_grupo(aparelho)
+
       # Cada percurso leva o próprio traçado: o app mostra um por vez sem buscar de novo.
       percursos =
         for {percurso, tracado} <- Percursos.do_aparelho(aparelho, id, de, ate) do

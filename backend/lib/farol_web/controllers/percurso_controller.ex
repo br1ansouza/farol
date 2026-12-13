@@ -7,8 +7,12 @@ defmodule FarolWeb.PercursoController do
   action_fallback FarolWeb.FallbackController
 
   def index(conn, _params) do
+    aparelho = conn.assigns.aparelho
+    # Quem parou e ficou em silêncio tem o percurso fechado agora, antes de listar.
+    Percursos.conferir_do_grupo(aparelho)
+
     percursos =
-      for {percurso, nome} <- Percursos.listar(conn.assigns.aparelho) do
+      for {percurso, nome} <- Percursos.listar(aparelho) do
         percurso
         |> PercursoJSON.resumo()
         |> Map.merge(%{aparelho_id: percurso.aparelho_id, aparelho: nome})
