@@ -9,6 +9,7 @@ import dev.br1ansouza.farol.localizacao.Armazem
 import dev.br1ansouza.farol.localizacao.Atuadores
 import dev.br1ansouza.farol.localizacao.Fila
 import dev.br1ansouza.farol.recados.Recados
+import dev.br1ansouza.farol.resumo.ResumoDaSemana
 
 object Sessao {
     /** Apaga do aparelho tudo que o ligava ao grupo: coleta, fila, endereço e chave. */
@@ -16,6 +17,7 @@ object Sessao {
         val app = context.applicationContext
         Atuadores.desligarTudo(app)
         Recados.cancelar(app)
+        ResumoDaSemana.cancelar(app)
         Fila.de(app).limpar()
         Armazem(app).esquecerGrupo()
         Credencial.apagar()

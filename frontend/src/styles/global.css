@@ -50,6 +50,138 @@
   --text-caption--line-height: 1.125rem;
 }
 
+/*
+ * Movimento. Só opacidade e deslocamento, que o aparelho anima sem redesenhar a
+ * tela. A curva de saída freia no fim, como algo que chega e assenta; a de mola
+ * passa um pouco do ponto e volta.
+ */
+@theme {
+  --ease-saida: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-mola: cubic-bezier(0.34, 1.45, 0.64, 1);
+
+  --animate-subir: subir 420ms var(--ease-saida) both;
+  --animate-da-direita: da-direita 360ms var(--ease-saida) both;
+  --animate-da-esquerda: da-esquerda 360ms var(--ease-saida) both;
+  --animate-crescer: crescer 800ms var(--ease-saida) both;
+  --animate-brotar: brotar 420ms var(--ease-mola) both;
+  --animate-onda: onda 2.4s var(--ease-saida) infinite;
+  --animate-respirar: respirar 1.5s ease-in-out infinite;
+  --animate-girar: girar 3.6s linear infinite;
+  --animate-tracar: tracar 760ms var(--ease-saida) both;
+  --animate-negar: negar 460ms var(--ease-saida) both;
+
+  @keyframes subir {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+
+  @keyframes da-direita {
+    from {
+      opacity: 0;
+      transform: translateX(28px);
+    }
+  }
+
+  @keyframes da-esquerda {
+    from {
+      opacity: 0;
+      transform: translateX(-28px);
+    }
+  }
+
+  @keyframes crescer {
+    from {
+      transform: scaleY(0);
+    }
+  }
+
+  @keyframes crescer-de-lado {
+    from {
+      transform: scaleX(0);
+    }
+  }
+
+  @keyframes brotar {
+    from {
+      opacity: 0;
+      transform: scale(0.5);
+    }
+  }
+
+  /* Anel que se abre e some em volta de quem está a caminho. */
+  @keyframes onda {
+    from {
+      opacity: 0.55;
+      transform: scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: scale(2.8);
+    }
+  }
+
+  /* O que ainda está sendo buscado respira, em vez de piscar. */
+  @keyframes respirar {
+    50% {
+      opacity: 0.45;
+    }
+  }
+
+  /* O feixe do farol dá a volta. */
+  @keyframes girar {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  /* Um traço que se desenha: o caminho mede 1 e o tracejado recua até mostrá-lo todo. */
+  @keyframes tracar {
+    from {
+      stroke-dashoffset: 1;
+      opacity: 0;
+    }
+  }
+
+  /* Não: um balanço curto para os lados, que perde força. */
+  @keyframes negar {
+    20% {
+      transform: translateX(-10px);
+    }
+    40% {
+      transform: translateX(8px);
+    }
+    60% {
+      transform: translateX(-5px);
+    }
+    80% {
+      transform: translateX(3px);
+    }
+  }
+}
+
+/*
+ * Ao desbloquear, o app se abre em círculo a partir do farol da tela de
+ * bloqueio. O centro do círculo vem de quem dispara a transição.
+ */
+html.abrindo::view-transition-old(root) {
+  animation: none;
+}
+
+html.abrindo::view-transition-new(root) {
+  animation: abrir 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes abrir {
+  from {
+    clip-path: circle(0 at var(--abrir-x, 50%) var(--abrir-y, 38%));
+  }
+  to {
+    clip-path: circle(150vmax at var(--abrir-x, 50%) var(--abrir-y, 38%));
+  }
+}
+
 html {
   background: var(--bg);
   color: var(--ink);

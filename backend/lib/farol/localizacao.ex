@@ -53,9 +53,7 @@ defmodule Farol.Localizacao do
       mais_recente -> Estado.atualizar(aparelho_id, mais_recente, agora)
     end
 
-    for percurso <- Percursos.acompanhar(aparelho_id, novas) do
-      FarolWeb.Endpoint.broadcast("grupo:#{percurso.grupo_id}", "percurso", %{id: percurso.id})
-    end
+    aparelho_id |> Percursos.acompanhar(novas) |> Percursos.anunciar()
 
     {:ok, %{aceitas: length(linhas), rejeitadas: length(rejeitadas)}}
   end

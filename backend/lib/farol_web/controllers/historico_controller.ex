@@ -3,6 +3,7 @@ defmodule FarolWeb.HistoricoController do
 
   alias Farol.Localizacao.{Historico, Limpeza}
   alias Farol.Percursos
+  alias FarolWeb.PercursoJSON
 
   action_fallback FarolWeb.FallbackController
 
@@ -12,21 +13,15 @@ defmodule FarolWeb.HistoricoController do
     with {:ok, de, _} <- DateTime.from_iso8601(de),
          {:ok, ate, _} <- DateTime.from_iso8601(ate),
          {:ok, pontos} <- Historico.trajeto(aparelho, id, de, ate) do
+      # Quem parou e ficou em silêncio tem o percurso fechado agora, antes de listar.
+      Percursos.conferir_do_grupo(aparelho)
+
+      # Cada percurso leva o próprio traçado: o app mostra um por vez sem buscar de novo.
       percursos =
-        for p <- Percursos.do_aparelho(aparelho, id, de, ate) do
-          %{
-            id: p.id,
-            inicio_em: p.inicio_em,
-            fim_em: p.fim_em,
-            origem: p.origem,
-            destino: p.destino,
-            duracao_s: p.duracao_s,
-            distancia_m: p.distancia_m,
-            velocidade_media_ms: p.velocidade_media_ms,
-            velocidade_maxima_ms: p.velocidade_maxima_ms,
-            modo: p.modo,
-            parado_s: p.parado_s
-          }
+        for {percurso, tracado} <- Percursos.do_aparelho(aparelho, id, de, ate) do
+          percurso
+          |> PercursoJSON.resumo()
+          |> Map.merge(%{em_andamento: is_nil(percurso.fim_em), pontos: tracado})
         end
 
       json(conn, %{pontos: pontos, percursos: percursos, dias: Limpeza.dias()})
