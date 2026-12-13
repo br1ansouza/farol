@@ -145,7 +145,14 @@ export async function buscarTracado(id: string): Promise<[number, number][]> {
   return tracados.gravar(id, pontos);
 }
 
-export type PercursoDoDia = Omit<Percurso, 'aparelho' | 'aparelho_id'>;
+/** Um percurso no histórico de um dia: leva o próprio traçado e pode estar em andamento. */
+export interface PercursoDoDia extends Omit<Percurso, 'aparelho' | 'aparelho_id' | 'fim_em'> {
+  /** Nulo enquanto o aparelho ainda está a caminho. */
+  fim_em: string | null;
+  em_andamento: boolean;
+  /** O traçado, como lista de [lon, lat]. */
+  pontos: [number, number][];
+}
 
 export interface Historico {
   pontos: [number, number][];
@@ -153,18 +160,27 @@ export interface Historico {
   dias: number;
 }
 
-export async function buscarHistorico(aparelhoId: string, de: Date, ate: Date): Promise<Historico> {
-  // O dia de hoje ainda está acontecendo: esse é sempre buscado de novo.
+/**
+ * O histórico de um aparelho em um dia. Dia que já acabou é reaproveitado. O de
+ * hoje ainda está acontecendo: `marca` diz o que quem chama sabe dele (a última
+ * posição do aparelho, um pedido de busca), e só a mesma marca reaproveita a resposta.
+ */
+export async function buscarHistorico(
+  aparelhoId: string,
+  de: Date,
+  ate: Date,
+  marca = '',
+): Promise<Historico> {
   const fechado = ate.getTime() <= Date.now();
-  const chave = `${aparelhoId}|${de.toISOString()}|${ate.toISOString()}`;
-  const guardado = fechado ? historicos.ler(chave) : undefined;
+  const chave = `${aparelhoId}|${de.toISOString()}|${ate.toISOString()}|${fechado ? '' : marca}`;
+  const guardado = historicos.ler(chave);
   if (guardado) return guardado;
 
   const historico = await api<Historico>(
     'GET',
     `/api/aparelhos/${aparelhoId}/historico?de=${encodeURIComponent(de.toISOString())}&ate=${encodeURIComponent(ate.toISOString())}`,
   );
-  return fechado ? historicos.gravar(chave, historico) : historico;
+  return historicos.gravar(chave, historico);
 }
 export interface Recado {
   id: string;

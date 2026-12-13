@@ -326,9 +326,11 @@ export function Mapa({
         {destinatario ? (
           <CompositorDeRecado para={destinatario} aoFechar={() => setRecadoPara(null)} />
         ) : emHistorico ? (
-          <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-3">
-            <FolhaDeHistorico aparelho={emHistorico} aoVoltar={() => setHistoricoDe(null)} />
-          </div>
+          <FolhaDeHistorico
+            aparelho={emHistorico}
+            agora={agora}
+            aoVoltar={() => setHistoricoDe(null)}
+          />
         ) : escolhido ? (
           <div className="pt-4">
             <CartaoDoAparelho

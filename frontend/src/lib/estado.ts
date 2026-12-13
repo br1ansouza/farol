@@ -29,6 +29,9 @@ const diaDaSemana = new Intl.DateTimeFormat('pt-BR', {
   month: '2-digit',
 });
 
+/** "08:40", na hora local do aparelho de quem olha. */
+export const horaDe = (instante: string) => hora.format(new Date(instante));
+
 /** "Hoje, 12:17", "Ontem, 08:40" ou "sex., 04/12, 19:05". */
 export function quandoFoi(instante: string, agora = Date.now()): string {
   const data = new Date(instante);
