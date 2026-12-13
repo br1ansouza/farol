@@ -48,7 +48,7 @@ Projeto pessoal, de uso real. Eu usava um app pronto pra isso, que foi ficando p
 
 **Mapa em tempo real.** Cada aparelho é um marcador com a foto ou a inicial. O cartão dele diz se está parado, a pé ou em veículo, em que lugar, há quanto tempo e com quanta bateria.
 
-**Percursos sem apertar iniciar.** O servidor detecta início e fim pelas posições que chegam, de veículo e a pé, e guarda origem, destino, duração, distância, tempo parado, velocidade média e máxima, com o traçado no mapa.
+**Percursos sem apertar iniciar.** O servidor separa as posições que chegam em paradas e viagens: ficar dez minutos no mesmo lugar encerra a viagem, e a volta é outra. Cada uma, de veículo ou a pé, guarda origem, destino, duração, distância, tempo parado, velocidade média e máxima, com o traçado no mapa.
 
 **Lugares.** Casa, trabalho e o que mais fizer sentido, com raio de 10 a 40 m. O grupo é avisado quando alguém chega ou sai.
 
@@ -71,7 +71,7 @@ flowchart LR
 
 **Sem e-mail nem senha.** Entra no grupo quem recebe o link do convite; a chave vai depois do `#`, que o navegador não envia ao servidor. Daí em diante a identidade é o aparelho: ele gera um par de chaves no Android Keystore e assina cada requisição em código nativo, fora do alcance do JavaScript. O grupo tranca sozinho 24 horas depois de criado.
 
-**Percursos no banco.** Distância, traçado e tempo parado são calculados no PostGIS. A máxima vem de uma janela de três leituras, pra um pico isolado de GPS não virar recorde. O estado de cada percurso vive no banco, com trava por aparelho, e sobrevive a reinício do servidor.
+**Percursos pelas posições.** Quem diz onde a viagem começa e acaba é a posição, não o estado que o aparelho informa: ele erra, e a posição não. Parada é ficar dez minutos num raio de 150 m; o que há entre duas paradas é a viagem. A distância inclui o trecho que a cerca demorou a avisar, a partida é estimada pelo ritmo dos primeiros minutos, e a máxima vem de uma janela de três leituras, pra um pico isolado de GPS não virar recorde. Os percursos ficam gravados no banco, com trava por aparelho, e podem ser refeitos inteiros a partir das posições guardadas.
 
 **Sem push de terceiros.** Recados e avisos chegam por uma conexão que o próprio app mantém aberta com o servidor. Custa um pouco de bateria; foi a troca pra não depender do Firebase.
 
