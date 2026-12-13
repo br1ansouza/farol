@@ -9,6 +9,7 @@ import {
   type EventoSimulado,
   localizacao,
   temLocalizacaoNativa,
+  type UsoDoApp,
 } from '@/lib/localizacao';
 
 const INTERVALO_MS = 5000;
@@ -32,6 +33,8 @@ const nomeDoContador: Record<string, string> = {
   posicoes_enviadas: 'Posições enviadas',
   falhas_de_envio: 'Falhas de envio',
   falhas_ao_armar: 'Falhas ao armar',
+  conferencias: 'Conferências periódicas',
+  servico_recusado: 'Serviço de percurso recusado',
   avisos_de_recado: 'Avisos de recado recebidos',
   recados_buscados: 'Recados buscados',
   recados_notificados: 'Recados mostrados em notificação',
@@ -42,7 +45,17 @@ const eventos: { evento: EventoSimulado; rotulo: string }[] = [
   { evento: 'a_pe', rotulo: 'Começou a andar' },
   { evento: 'saiu_da_cerca', rotulo: 'Saiu da cerca' },
   { evento: 'parado', rotulo: 'Ficou parado' },
+  { evento: 'relogio', rotulo: 'Passou o tempo' },
 ];
+
+const nomeDoUso: Record<UsoDoApp, string> = {
+  ativo: 'Ativo',
+  regular: 'Regular',
+  frequente: 'Pouco usado',
+  raro: 'Raro: o Android segura o app',
+  restrito: 'Restrito: o Android segura o app',
+  isento: 'Sem restrição',
+};
 
 const hora = new Intl.DateTimeFormat('pt-BR', {
   hour: '2-digit',
@@ -132,10 +145,7 @@ export function Diagnostico({ aoVoltar }: { aoVoltar: () => void }) {
           <Secao titulo="Agora">
             <Linha rotulo="Compartilhamento" valor={dados.ativo ? 'Ligado' : 'Desligado'} />
             <Linha rotulo="Estado" valor={nomeDoEstado[dados.estado]} />
-            <Linha
-              rotulo="Coleta"
-              valor={dados.economia ? 'Mínima, bateria baixa' : nomeDaColeta[dados.coleta]}
-            />
+            <Linha rotulo="Coleta" valor={coletaDe(dados)} />
             <Linha rotulo="Cerca" valor={dados.cercaArmada ? 'Armada' : 'Sem cerca'} />
             <Linha
               rotulo="Bateria"
@@ -190,6 +200,26 @@ export function Diagnostico({ aoVoltar }: { aoVoltar: () => void }) {
               concedida={dados.permissoes.livreDePausaPorDesuso}
               aoPedir={() => executar(() => localizacao.pedirSemPausaPorDesuso())}
             />
+          </Secao>
+
+          <Secao titulo="Android">
+            <Linha
+              rotulo="Localização do aparelho"
+              valor={dados.android.localizacaoLigada ? 'Ligada' : 'Desligada'}
+            />
+            <Linha
+              rotulo="Economia de bateria"
+              valor={
+                dados.android.localizacaoParaComTelaApagada
+                  ? 'Ligada: a localização para com a tela apagada'
+                  : dados.android.economiaDeBateria
+                    ? 'Ligada'
+                    : 'Desligada'
+              }
+            />
+            {dados.android.usoDoApp && (
+              <Linha rotulo="Uso do app para o Android" valor={nomeDoUso[dados.android.usoDoApp]} />
+            )}
           </Secao>
 
           <Secao titulo="Recados">
@@ -270,6 +300,14 @@ export function Diagnostico({ aoVoltar }: { aoVoltar: () => void }) {
       )}
     </main>
   );
+}
+
+function coletaDe(dados: Dados): string {
+  if (dados.economia) return 'Mínima, bateria baixa';
+  if (dados.coleta !== 'alta_precisao') return nomeDaColeta[dados.coleta];
+  // GPS pedido e serviço fora: o Android recusou o serviço e as leituras chegam por outro caminho.
+  if (!dados.servicoDePe) return 'GPS ligado, sem o serviço de percurso';
+  return dados.sondando ? 'GPS ligado, conferindo a saída' : nomeDaColeta.alta_precisao;
 }
 
 function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {
