@@ -2,13 +2,17 @@ package dev.br1ansouza.farol.localizacao
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.usage.UsageStatsManager
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
+import androidx.core.location.LocationManagerCompat
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
@@ -72,7 +76,10 @@ class FarolLocalizacaoPlugin : Plugin() {
                 put("estado", situacao.estado.nome)
                 put("coleta", situacao.coleta.name.lowercase())
                 put("economia", situacao.economia)
+                put("sondando", situacao.sondagemDesde != null && situacao.coleta == Coleta.ALTA_PRECISAO)
+                put("servicoDePe", ServicoDePercurso.dePe)
                 put("cercaArmada", situacao.cerca != null)
+                put("android", doAndroid())
                 put("fila", fila.tamanho())
                 put("bateria", Atuadores.bateria(context) ?: JSObject.NULL)
                 put("contadores", contadores)
@@ -157,6 +164,10 @@ class FarolLocalizacaoPlugin : Plugin() {
 
     override fun handleOnResume() {
         super.handleOnResume()
+        // Abrir o app é a hora certa de religar o que o Android possa ter derrubado:
+        // com o app na tela nada é recusado.
+        val armazem = Armazem(context)
+        if (armazem.membro && armazem.ativo) Motor.rearmar(context)
         relogio.removeCallbacks(renovar)
         renovar.run()
     }
@@ -209,12 +220,48 @@ class FarolLocalizacaoPlugin : Plugin() {
             "a_pe" -> Evento.MudouAtividade(Atividade.A_PE, agora)
             "parado" -> Evento.MudouAtividade(Atividade.PARADO, agora)
             "saiu_da_cerca" -> Evento.SaiuDaCerca(agora)
+            "relogio" -> Evento.Relogio(agora)
             else -> {
                 call.reject("Evento desconhecido.")
                 return
             }
         }
         Motor.receber(context, listOf(evento)) { call.resolve() }
+    }
+
+    /**
+     * O que o próprio Android pode estar fazendo contra a coleta, e que o app não
+     * consegue mudar: só mostrar.
+     */
+    private fun doAndroid() = JSObject().apply {
+        val energia = context.getSystemService(PowerManager::class.java)
+        val economia = energia.isPowerSaveMode
+        put("economiaDeBateria", economia)
+        // Na economia de bateria alguns aparelhos cortam a localização com a tela apagada.
+        val corta = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && economia &&
+            energia.locationPowerSaveMode in listOf(
+                PowerManager.LOCATION_MODE_ALL_DISABLED_WHEN_SCREEN_OFF,
+                PowerManager.LOCATION_MODE_GPS_DISABLED_WHEN_SCREEN_OFF,
+            )
+        put("localizacaoParaComTelaApagada", corta)
+        put(
+            "localizacaoLigada",
+            LocationManagerCompat.isLocationEnabled(context.getSystemService(LocationManager::class.java)),
+        )
+        put("usoDoApp", usoDoApp() ?: JSObject.NULL)
+    }
+
+    /** Como o Android classifica o uso do app: quanto menos usado, mais ele segura trabalho em segundo plano. */
+    private fun usoDoApp(): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
+        return when (context.getSystemService(UsageStatsManager::class.java).appStandbyBucket) {
+            UsageStatsManager.STANDBY_BUCKET_ACTIVE -> "ativo"
+            UsageStatsManager.STANDBY_BUCKET_WORKING_SET -> "regular"
+            UsageStatsManager.STANDBY_BUCKET_FREQUENT -> "frequente"
+            UsageStatsManager.STANDBY_BUCKET_RARE -> "raro"
+            UsageStatsManager.STANDBY_BUCKET_RESTRICTED -> "restrito"
+            else -> "isento"
+        }
     }
 
     private fun permissoes() = JSObject().apply {

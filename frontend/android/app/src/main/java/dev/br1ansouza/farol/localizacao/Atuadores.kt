@@ -5,17 +5,11 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.BatteryManager
-import android.os.SystemClock
-import androidx.core.content.ContextCompat
-import androidx.work.BackoffPolicy
-import androidx.work.Constraints
-import androidx.work.ExistingWorkPolicy
-import androidx.work.NetworkType
-import androidx.work.OneTimeWorkRequest
-import androidx.work.WorkManager
+import android.util.Log
 import com.google.android.gms.location.ActivityRecognition
 import com.google.android.gms.location.ActivityTransition
 import com.google.android.gms.location.ActivityTransitionRequest
+import com.google.android.gms.location.CurrentLocationRequest
 import com.google.android.gms.location.DetectedActivity
 import com.google.android.gms.location.Geofence
 import com.google.android.gms.location.GeofencingRequest
@@ -30,11 +24,8 @@ object Atuadores {
     const val ACAO_ATIVIDADE = "dev.br1ansouza.farol.ATIVIDADE"
     const val ACAO_POSICOES = "dev.br1ansouza.farol.POSICOES"
 
+    private const val ETIQUETA = "FarolLocalizacao"
     private const val ID_DA_CERCA = "parado"
-    private const val TRABALHO_DE_ENVIO = "envio_de_posicoes"
-
-    @Volatile
-    private var envioMarcadoPara = 0L
 
     private val ATIVIDADES_OBSERVADAS = listOf(
         DetectedActivity.IN_VEHICLE,
@@ -44,7 +35,22 @@ object Atuadores {
         DetectedActivity.STILL,
     )
 
+    /**
+     * Um efeito que falha não pode derrubar a fila de eventos nem impedir os
+     * seguintes: a falha fica registrada no diagnóstico e a conferência periódica
+     * tenta de novo.
+     */
     fun aplicar(context: Context, efeito: Efeito, situacao: Situacao) {
+        try {
+            executar(context, efeito, situacao)
+        } catch (erro: RuntimeException) {
+            Armazem(context).contar(Contador.FALHAS_AO_ARMAR)
+            // Só o tipo do efeito: o conteúdo pode trazer coordenada.
+            Log.w(ETIQUETA, "Efeito ${efeito::class.simpleName} falhou", erro)
+        }
+    }
+
+    private fun executar(context: Context, efeito: Efeito, situacao: Situacao) {
         when (efeito) {
             is Efeito.Coletar -> coletar(context, efeito.coleta)
             is Efeito.ArmarCerca -> armarCerca(context, efeito.cerca)
@@ -52,26 +58,33 @@ object Atuadores {
             is Efeito.Gravar -> {
                 Fila.de(context).inserir(efeito.amostra, efeito.estado, bateria(context))
                 Armazem(context).contar(Contador.POSICOES_GRAVADAS)
-                agendarEnvio(context, atrasoDoLote(situacao.coleta), substituir = false)
+                Remessa.pedir(context, intervaloDoLote(situacao.coleta))
             }
-            Efeito.EnviarAgora -> agendarEnvio(context, 0, substituir = true)
+            Efeito.EnviarAgora -> Remessa.pedir(context)
+            Efeito.LerComGps -> lerComGps(context)
         }
     }
 
-    /** Religa tudo a partir do que está salvo: depois de reiniciar, atualizar o app ou ativar. */
+    /**
+     * Religa tudo a partir do que está salvo: depois de reiniciar, atualizar o
+     * app, ativar, abrir o app e a cada conferência periódica. O Android pode
+     * derrubar a cerca e o reconhecimento de atividade sem avisar.
+     */
     fun rearmar(context: Context, situacao: Situacao) {
+        Vigia.agendar(context)
         observarAtividade(context)
         situacao.cerca?.let { armarCerca(context, it) }
         coletar(context, situacao.coleta)
     }
 
     fun desligarTudo(context: Context) {
+        val cliente = LocationServices.getFusedLocationProviderClient(context)
         desarmarCerca(context)
-        context.stopService(Intent(context, ServicoDePercurso::class.java))
-        LocationServices.getFusedLocationProviderClient(context)
-            .removeLocationUpdates(intencao(context, ACAO_POSICOES))
+        ServicoDePercurso.parar(context)
+        cliente.removeLocationUpdates(intencao(context, ACAO_POSICOES))
         ActivityRecognition.getClient(context).removeActivityTransitionUpdates(intencao(context, ACAO_ATIVIDADE))
-        WorkManager.getInstance(context).cancelUniqueWork(TRABALHO_DE_ENVIO)
+        Vigia.cancelar(context)
+        Remessa.cancelar(context)
     }
 
     fun bateria(context: Context): Int? =
@@ -82,11 +95,8 @@ object Atuadores {
     @SuppressLint("MissingPermission")
     private fun coletar(context: Context, coleta: Coleta) {
         val cliente = LocationServices.getFusedLocationProviderClient(context)
-        val porIntencao = intencao(context, ACAO_POSICOES)
 
-        if (coleta != Coleta.ALTA_PRECISAO) {
-            context.stopService(Intent(context, ServicoDePercurso::class.java))
-        }
+        if (coleta != Coleta.ALTA_PRECISAO) ServicoDePercurso.parar(context)
         if (!Permissoes.segundoPlano(context)) {
             Armazem(context).contar(Contador.FALHAS_AO_ARMAR)
             return
@@ -94,29 +104,53 @@ object Atuadores {
 
         when (coleta) {
             // Um pedido novo com a mesma intenção substitui o anterior.
-            Coleta.BATIMENTO -> cliente.requestLocationUpdates(
-                LocationRequest.Builder(Priority.PRIORITY_LOW_POWER, TimeUnit.MINUTES.toMillis(30))
-                    .setMinUpdateIntervalMillis(TimeUnit.MINUTES.toMillis(15))
-                    .setMaxUpdateDelayMillis(TimeUnit.MINUTES.toMillis(60))
-                    .build(),
-                porIntencao,
-            )
-
-            Coleta.BALANCEADA -> cliente.requestLocationUpdates(
-                LocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, TimeUnit.MINUTES.toMillis(2))
-                    .setMinUpdateIntervalMillis(TimeUnit.MINUTES.toMillis(1))
-                    .setMinUpdateDistanceMeters(25f)
-                    .setMaxUpdateDelayMillis(TimeUnit.MINUTES.toMillis(4))
-                    .build(),
-                porIntencao,
-            )
-
-            Coleta.ALTA_PRECISAO -> {
-                cliente.removeLocationUpdates(porIntencao)
-                ContextCompat.startForegroundService(context, Intent(context, ServicoDePercurso::class.java))
-            }
+            Coleta.BATIMENTO -> cliente.requestLocationUpdates(pedidoPassivo(), intencao(context, ACAO_POSICOES))
+            Coleta.BALANCEADA -> cliente.requestLocationUpdates(pedidoBalanceado(), intencao(context, ACAO_POSICOES))
+            // O serviço, quando sobe, assume a coleta e retira o pedido por intenção.
+            Coleta.ALTA_PRECISAO -> if (!ServicoDePercurso.subir(context)) coletarSemServico(context)
         }
     }
+
+    /**
+     * O Android recusou o serviço em primeiro plano (app em segundo plano, fora das
+     * exceções). O mesmo pedido de GPS segue pelo receptor de eventos: sem a
+     * notificação de percurso, mas sem deixar o percurso sem leitura.
+     */
+    @SuppressLint("MissingPermission")
+    fun coletarSemServico(context: Context) {
+        Armazem(context).contar(Contador.SERVICO_RECUSADO)
+        if (!Permissoes.segundoPlano(context)) return
+        LocationServices.getFusedLocationProviderClient(context)
+            .requestLocationUpdates(pedidoDeAltaPrecisao(), intencao(context, ACAO_POSICOES))
+    }
+
+    /** O serviço de percurso está recebendo as leituras: o pedido por intenção duplicaria cada uma. */
+    fun entregarAoServico(context: Context) {
+        LocationServices.getFusedLocationProviderClient(context)
+            .removeLocationUpdates(intencao(context, ACAO_POSICOES))
+    }
+
+    /**
+     * Parado, o app não pede leitura nenhuma por conta própria: aproveita, sem
+     * gastar nada, as que outro app pedir. A leitura periódica vem da conferência.
+     */
+    private fun pedidoPassivo(): LocationRequest =
+        LocationRequest.Builder(Priority.PRIORITY_PASSIVE, TimeUnit.MINUTES.toMillis(5))
+            .setMinUpdateIntervalMillis(TimeUnit.MINUTES.toMillis(5))
+            .build()
+
+    // Sem distância mínima: parado, as leituras precisam continuar chegando para a
+    // máquina de estados perceber que o aparelho parou e armar a cerca de novo.
+    private fun pedidoBalanceado(): LocationRequest =
+        LocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, TimeUnit.MINUTES.toMillis(2))
+            .setMinUpdateIntervalMillis(TimeUnit.MINUTES.toMillis(1))
+            .build()
+
+    fun pedidoDeAltaPrecisao(): LocationRequest =
+        LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 5_000)
+            .setMinUpdateIntervalMillis(3_000)
+            .setMaxUpdateDelayMillis(15_000)
+            .build()
 
     @SuppressLint("MissingPermission")
     private fun armarCerca(context: Context, cerca: Cerca) {
@@ -164,35 +198,35 @@ object Atuadores {
             .addOnFailureListener { Armazem(context).contar(Contador.FALHAS_AO_ARMAR) }
     }
 
-    // Em percurso o grupo acompanha quase ao vivo; parado, um lote de vez em quando basta.
-    private fun atrasoDoLote(coleta: Coleta): Long = when (coleta) {
-        Coleta.ALTA_PRECISAO -> 30
-        Coleta.BALANCEADA -> TimeUnit.MINUTES.toSeconds(5)
-        Coleta.BATIMENTO -> TimeUnit.MINUTES.toSeconds(15)
+    /**
+     * Uma leitura só, com GPS, quando a rede não consegue localizar. Leva segundos
+     * e não mantém nada ligado depois.
+     */
+    @SuppressLint("MissingPermission")
+    private fun lerComGps(context: Context) {
+        if (!Permissoes.segundoPlano(context)) return
+        val app = context.applicationContext
+        val pedido = CurrentLocationRequest.Builder()
+            .setPriority(Priority.PRIORITY_HIGH_ACCURACY)
+            .setDurationMillis(TimeUnit.SECONDS.toMillis(20))
+            .build()
+        LocationServices.getFusedLocationProviderClient(app)
+            .getCurrentLocation(pedido, null)
+            .addOnSuccessListener { local ->
+                if (local != null) Motor.receber(app, listOf(Evento.NovaPosicao(Motor.amostraDe(local))))
+            }
+    }
+
+    // Em percurso o grupo acompanha quase ao vivo; andando, uma remessa por minuto basta.
+    // Parado, cada leitura é rara e segue na hora.
+    private fun intervaloDoLote(coleta: Coleta): Long = when (coleta) {
+        Coleta.ALTA_PRECISAO -> TimeUnit.SECONDS.toMillis(30)
+        Coleta.BALANCEADA -> TimeUnit.MINUTES.toMillis(1)
+        Coleta.BATIMENTO -> 0
     }
 
     /** Sobe a fila já, sem esperar o próximo lote. */
-    fun enviarAgora(context: Context) = agendarEnvio(context, 0, substituir = true)
-
-    private fun agendarEnvio(context: Context, atrasoS: Long, substituir: Boolean) {
-        // Em percurso chega uma posição a cada poucos segundos; com um envio já marcado
-        // para antes, não há por que acordar o agendador de novo.
-        val agora = SystemClock.elapsedRealtime()
-        val alvo = agora + TimeUnit.SECONDS.toMillis(atrasoS)
-        if (!substituir && envioMarcadoPara in agora..alvo) return
-        envioMarcadoPara = alvo
-
-        val pedido = OneTimeWorkRequest.Builder(Envio::class.java)
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-            .setInitialDelay(atrasoS, TimeUnit.SECONDS)
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
-            .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(
-            TRABALHO_DE_ENVIO,
-            if (substituir) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
-            pedido,
-        )
-    }
+    fun enviarAgora(context: Context) = Remessa.pedir(context)
 
     // Mutável porque o Google Play Services preenche o resultado na intenção;
     // explícita (classe do próprio app) porque intenção mutável implícita é recusada.

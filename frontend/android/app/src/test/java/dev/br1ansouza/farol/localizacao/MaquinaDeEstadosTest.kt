@@ -75,11 +75,77 @@ class MaquinaDeEstadosTest {
     }
 
     @Test
-    fun `sair da cerca passa para andando com coleta balanceada`() {
+    fun `sair da cerca liga o gps na hora para descobrir se e veiculo`() {
         val (situacao, efeitos) = rodar(paradoComCerca, Evento.SaiuDaCerca(60_000))
 
         assertEquals(Estado.ANDANDO, situacao.estado)
-        assertTrue(Efeito.Coletar(Coleta.BALANCEADA) in efeitos)
+        assertEquals(Coleta.ALTA_PRECISAO, situacao.coleta)
+        assertEquals(
+            listOf(Efeito.DesarmarCerca, Efeito.Coletar(Coleta.ALTA_PRECISAO), Efeito.EnviarAgora),
+            efeitos,
+        )
+    }
+
+    @Test
+    fun `sondagem em ritmo de caminhada volta para a coleta balanceada`() {
+        val sondando = rodar(paradoComCerca, Evento.SaiuDaCerca(60_000)).first
+
+        // Uma leitura de GPS a cada 5 s, a 1,3 m/s: três minutos depois o GPS desliga.
+        val caminhada = (1..40).map { i ->
+            posicao(amostra(1.0 + i * 5.0 / 60, 200.0 + i * 6.5, velocidade = 1.3f, precisao = 6f))
+        }
+        val (antesDoPrazo, _) = rodar(sondando, *caminhada.take(35).toTypedArray())
+        assertEquals(Coleta.ALTA_PRECISAO, antesDoPrazo.coleta)
+
+        val (situacao, efeitos) = rodar(sondando, *caminhada.toTypedArray())
+        assertEquals(Estado.ANDANDO, situacao.estado)
+        assertEquals(Coleta.BALANCEADA, situacao.coleta)
+        assertEquals(1, efeitos.count { it == Efeito.Coletar(Coleta.BALANCEADA) })
+    }
+
+    @Test
+    fun `sondagem reconhece o veiculo pela velocidade do gps em segundos`() {
+        val sondando = rodar(paradoComCerca, Evento.SaiuDaCerca(60_000)).first
+
+        val (situacao, efeitos) = rodar(
+            sondando,
+            posicao(amostra(1.1, 300.0, velocidade = 9f, precisao = 6f)),
+            posicao(amostra(1.2, 360.0, velocidade = 11f, precisao = 6f)),
+        )
+
+        assertEquals(Estado.EM_VEICULO, situacao.estado)
+        // O GPS já estava ligado pela sondagem: não desliga nem religa.
+        assertFalse(efeitos.any { it is Efeito.Coletar })
+        assertEquals(
+            listOf(Estado.ANDANDO, Estado.EM_VEICULO),
+            efeitos.filterIsInstance<Efeito.Gravar>().map { it.estado },
+        )
+    }
+
+    @Test
+    fun `transito lento logo na saida mantem a sondagem alem da janela`() {
+        val sondando = rodar(paradoComCerca, Evento.SaiuDaCerca(60_000)).first
+
+        // Quatro minutos a 4 m/s (~14 km/h): rápido demais para caminhada, lento para a regra de veículo.
+        val arrastado = (1..48).map { i ->
+            posicao(amostra(1.0 + i * 5.0 / 60, 200.0 + i * 20.0, velocidade = 4f, precisao = 6f))
+        }
+        val (situacao, _) = rodar(sondando, *arrastado.toTypedArray())
+
+        assertEquals(Estado.ANDANDO, situacao.estado)
+        assertEquals(Coleta.ALTA_PRECISAO, situacao.coleta)
+    }
+
+    @Test
+    fun `sondagem sem leitura nenhuma termina pelo relogio`() {
+        val sondando = rodar(paradoComCerca, Evento.SaiuDaCerca(60_000)).first
+
+        val (aindaSondando, _) = rodar(sondando, Evento.Relogio(60_000 + 120_000))
+        assertEquals(Coleta.ALTA_PRECISAO, aindaSondando.coleta)
+
+        val (situacao, efeitos) = rodar(sondando, Evento.Relogio(60_000 + 181_000))
+        assertEquals(Estado.ANDANDO, situacao.estado)
+        assertEquals(listOf<Efeito>(Efeito.Coletar(Coleta.BALANCEADA)), efeitos)
     }
 
     @Test
@@ -127,6 +193,22 @@ class MaquinaDeEstadosTest {
             andando,
             posicao(amostra(2.0, 300.0, velocidade = null, precisao = 40f)),
             posicao(amostra(3.5, 1200.0, velocidade = null, precisao = 40f)),
+        )
+
+        assertEquals(Estado.EM_VEICULO, situacao.estado)
+        assertEquals(Coleta.ALTA_PRECISAO, situacao.coleta)
+        assertTrue(Efeito.EnviarAgora in efeitos)
+    }
+
+    @Test
+    fun `depois da sondagem a leitura de rede ainda reconhece o veiculo e religa o gps`() {
+        val sondando = rodar(paradoComCerca, Evento.SaiuDaCerca(60_000)).first
+        val andando = rodar(sondando, Evento.Relogio(60_000 + 181_000)).first
+
+        val (situacao, efeitos) = rodar(
+            andando,
+            posicao(amostra(5.0, 300.0, velocidade = null, precisao = 40f)),
+            posicao(amostra(6.5, 1200.0, velocidade = null, precisao = 40f)),
         )
 
         assertEquals(Estado.EM_VEICULO, situacao.estado)
@@ -216,11 +298,61 @@ class MaquinaDeEstadosTest {
     }
 
     @Test
-    fun `leitura imprecisa e ignorada`() {
-        val (situacao, efeitos) = rodar(paradoComCerca, posicao(amostra(30.0, 5000.0, precisao = 800f)))
+    fun `leitura imprecisa perto da cerca e ignorada`() {
+        // 1,5 km com margem de 800 m: a folga dobrada ainda alcança a cerca.
+        val (situacao, efeitos) = rodar(paradoComCerca, posicao(amostra(30.0, 1500.0, precisao = 800f)))
 
         assertEquals(Estado.PARADO, situacao.estado)
         assertTrue(efeitos.isEmpty())
+    }
+
+    @Test
+    fun `leitura imprecisa mas bem longe da cerca vale como saida e nao e gravada`() {
+        val (situacao, efeitos) = rodar(paradoComCerca, posicao(amostra(30.0, 5000.0, precisao = 800f)))
+
+        assertEquals(Estado.ANDANDO, situacao.estado)
+        assertEquals(Coleta.ALTA_PRECISAO, situacao.coleta)
+        assertFalse(efeitos.any { it is Efeito.Gravar })
+        assertTrue(Efeito.DesarmarCerca in efeitos)
+    }
+
+    @Test
+    fun `leitura pior que o limite nao diz nem que saiu`() {
+        val (situacao, efeitos) = rodar(paradoComCerca, posicao(amostra(30.0, 50_000.0, precisao = 3000f)))
+
+        assertEquals(Estado.PARADO, situacao.estado)
+        assertTrue(efeitos.isEmpty())
+    }
+
+    @Test
+    fun `andando onde a rede nao localiza pede uma leitura de gps de vez em quando`() {
+        val sondando = rodar(paradoComCerca, Evento.SaiuDaCerca(60_000)).first
+        val andando = rodar(sondando, Evento.Relogio(60_000 + 181_000)).first
+
+        val (situacao, efeitos) = rodar(
+            andando,
+            posicao(amostra(5.0, 400.0, velocidade = null, precisao = 900f)),
+            posicao(amostra(6.0, 480.0, velocidade = null, precisao = 900f)),
+            posicao(amostra(7.5, 600.0, velocidade = null, precisao = 900f)),
+        )
+
+        assertEquals(Estado.ANDANDO, situacao.estado)
+        // Na primeira e na terceira; a segunda veio menos de dois minutos depois do último pedido.
+        assertEquals(listOf<Efeito>(Efeito.LerComGps, Efeito.LerComGps), efeitos)
+    }
+
+    @Test
+    fun `leitura repetida ou mais velha que a ultima nao e gravada de novo`() {
+        val leitura = amostra(30.0, metrosAoNorte = 20.0)
+        val (situacao, efeitos) = rodar(
+            paradoComCerca,
+            posicao(leitura),
+            posicao(leitura),
+            posicao(amostra(29.0, metrosAoNorte = 25.0)),
+        )
+
+        assertEquals(leitura, situacao.ultima)
+        assertEquals(listOf<Efeito>(Efeito.Gravar(leitura, Estado.PARADO)), efeitos)
     }
 
     @Test
@@ -254,6 +386,64 @@ class MaquinaDeEstadosTest {
             listOf(Estado.ANDANDO, Estado.EM_VEICULO),
             efeitos.filterIsInstance<Efeito.Gravar>().map { it.estado },
         )
+    }
+
+    @Test
+    fun `andando e parado no mesmo lugar com leitura de rede volta a parado`() {
+        val sondando = rodar(paradoComCerca, Evento.SaiuDaCerca(60_000)).first
+        val andando = rodar(sondando, Evento.Relogio(60_000 + 181_000)).first
+
+        // Leitura de rede oscila: 90 m de uma para a outra, com margem de 50 m cada.
+        val (situacao, efeitos) = rodar(
+            andando,
+            posicao(amostra(5.0, 400.0, velocidade = null, precisao = 50f)),
+            posicao(amostra(7.0, 490.0, velocidade = null, precisao = 50f)),
+            posicao(amostra(9.0, 410.0, velocidade = null, precisao = 50f)),
+        )
+
+        assertEquals(Estado.PARADO, situacao.estado)
+        assertTrue(efeitos.any { it is Efeito.ArmarCerca })
+        assertTrue(Efeito.Coletar(Coleta.BATIMENTO) in efeitos)
+    }
+
+    @Test
+    fun `em movimento e sem leitura por muito tempo o aparelho e dado como parado onde foi visto`() {
+        val emVeiculo = rodar(paradoComCerca, Evento.MudouAtividade(Atividade.EM_VEICULO, 0)).first
+        val naGaragem = rodar(emVeiculo, posicao(amostra(10.0, 5000.0, velocidade = 3f))).first
+
+        val (ainda, _) = rodar(naGaragem, Evento.Relogio(19 * 60_000L))
+        assertEquals(Estado.EM_VEICULO, ainda.estado)
+
+        val (situacao, efeitos) = rodar(naGaragem, Evento.Relogio(20 * 60_000L))
+        assertEquals(Estado.PARADO, situacao.estado)
+        val cerca = assertNotNullE(situacao.cerca)
+        assertEquals(amostra(10.0, 5000.0).lat, cerca.lat, 1e-9)
+        assertEquals(
+            listOf(Efeito.ArmarCerca(cerca), Efeito.Coletar(Coleta.BATIMENTO), Efeito.EnviarAgora),
+            efeitos,
+        )
+    }
+
+    @Test
+    fun `o silencio conta da saida e nao da ultima leitura de quando estava parado`() {
+        // Parado desde o minuto 0; a cerca avisa a saída no minuto 60.
+        val sondando = rodar(paradoComCerca, Evento.SaiuDaCerca(60 * 60_000L)).first
+
+        val (situacao, _) = rodar(sondando, Evento.Relogio(61 * 60_000L))
+
+        assertEquals(Estado.ANDANDO, situacao.estado)
+        assertEquals(Coleta.ALTA_PRECISAO, situacao.coleta)
+    }
+
+    @Test
+    fun `com a bateria no fim a saida da cerca nao liga o gps`() {
+        val economia = rodar(paradoComCerca, Evento.Bateria(8)).first
+
+        val (situacao, efeitos) = rodar(economia, Evento.SaiuDaCerca(60_000))
+
+        assertEquals(Estado.ANDANDO, situacao.estado)
+        assertEquals(Coleta.BATIMENTO, situacao.coleta)
+        assertFalse(efeitos.any { it is Efeito.Coletar })
     }
 
     @Test
