@@ -10,10 +10,11 @@ import { Inicio } from '@/features/inicio/Inicio';
 import { Mapa } from '@/features/mapa/Mapa';
 import { TelaDePerfil } from '@/features/perfil/TelaDePerfil';
 import { Permissoes } from '@/features/permissoes/Permissoes';
+import { ResumoDaSemana } from '@/features/resumo/ResumoDaSemana';
 import { acesso, type EstadoDoAcesso, noAparelho } from '@/lib/acesso';
 import { limparCache } from '@/lib/grupo';
 
-type Tela = 'mapa' | 'grupo' | 'diagnostico' | 'perfil' | 'permissoes' | 'atualizacao';
+type Tela = 'mapa' | 'grupo' | 'diagnostico' | 'perfil' | 'permissoes' | 'atualizacao' | 'resumo';
 
 // Voltar ao app depois deste tempo fora pede o desbloqueio de novo.
 const TEMPO_PARA_BLOQUEAR_MS = 60_000;
@@ -25,7 +26,12 @@ export function App() {
   const [chaveNova, setChaveNova] = useState<string | null>(null);
   const saiuEm = useRef<number | null>(null);
 
-  const carregar = useCallback(async () => setEstado(await acesso.estado()), []);
+  const carregar = useCallback(async () => {
+    const novo = await acesso.estado();
+    setEstado(novo);
+    // Aberto por uma notificação: depois do desbloqueio, o app cai na tela pedida.
+    if (novo.abrir) setTela(novo.abrir);
+  }, []);
 
   useEffect(() => {
     if (!noAparelho) return;
@@ -34,6 +40,8 @@ export function App() {
     const ouvinte = acesso.addListener('conviteAberto', ({ link }) =>
       setEstado((atual) => (atual && !atual.membro ? { ...atual, convite: link } : atual)),
     );
+    // Notificação tocada com o app já aberto.
+    const aoPedirTela = acesso.addListener('abrirTela', ({ tela: pedida }) => setTela(pedida));
     const aoMudarVisibilidade = () => {
       if (document.visibilityState === 'hidden') {
         saiuEm.current = Date.now();
@@ -44,6 +52,7 @@ export function App() {
     document.addEventListener('visibilitychange', aoMudarVisibilidade);
     return () => {
       void ouvinte.then((o) => o.remove());
+      void aoPedirTela.then((o) => o.remove());
       document.removeEventListener('visibilitychange', aoMudarVisibilidade);
     };
   }, [carregar]);
@@ -105,6 +114,8 @@ export function App() {
 
   if (tela === 'permissoes') return <Permissoes aoConcluir={() => setTela('mapa')} />;
 
+  if (tela === 'resumo') return <ResumoDaSemana aoVoltar={() => setTela('mapa')} />;
+
   if (tela === 'perfil') {
     return <TelaDePerfil aoVoltar={() => setTela('mapa')} aoSairDoGrupo={aoSairDoGrupo} />;
   }
@@ -119,6 +130,7 @@ export function App() {
         aoAbrirPerfil={() => setTela('perfil')}
         aoPedirPermissoes={() => setTela('permissoes')}
         aoAbrirAtualizacao={() => setTela('atualizacao')}
+        aoAbrirResumo={() => setTela('resumo')}
       />
     );
   }

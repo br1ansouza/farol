@@ -71,6 +71,30 @@ defmodule FarolWeb.PercursoControllerTest do
     assert %{"percursos" => [%{"em_andamento" => false}]} = json_response(conn, 200)
   end
 
+  test "por período, lista os percursos do grupo que começaram nele", %{conn: conn} do
+    dono = grupo_fixture("A")
+    de_fora = grupo_fixture("B")
+    viagem(dono.aparelho)
+    recebida_ha_onze_minutos()
+
+    assert %{"percursos" => [percurso]} =
+             conn |> requisitar(dono, :get, "/api/percursos?#{@dia}") |> json_response(200)
+
+    assert percurso["aparelho"] == "Primeiro"
+    assert_in_delta percurso["distancia_m"], 9_000, 50
+
+    outro_dia = "de=2026-12-08T00%3A00%3A00Z&ate=2026-12-09T00%3A00%3A00Z"
+
+    assert %{"percursos" => []} =
+             conn |> requisitar(dono, :get, "/api/percursos?#{outro_dia}") |> json_response(200)
+
+    assert %{"percursos" => []} =
+             conn |> requisitar(de_fora, :get, "/api/percursos?#{@dia}") |> json_response(200)
+
+    invertido = "de=2026-12-08T00%3A00%3A00Z&ate=2026-12-07T00%3A00%3A00Z"
+    assert conn |> requisitar(dono, :get, "/api/percursos?#{invertido}") |> json_response(422)
+  end
+
   test "histórico e traçado de outro grupo respondem como inexistentes", %{conn: conn} do
     dono = grupo_fixture("A")
     de_fora = grupo_fixture("B")

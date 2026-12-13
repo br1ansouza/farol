@@ -97,6 +97,12 @@
     }
   }
 
+  @keyframes crescer-de-lado {
+    from {
+      transform: scaleX(0);
+    }
+  }
+
   @keyframes brotar {
     from {
       opacity: 0;
