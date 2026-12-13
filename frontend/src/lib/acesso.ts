@@ -9,7 +9,12 @@ export interface EstadoDoAcesso {
   servidor: string | null;
   nomeSugerido: string;
   convite: string | null;
+  /** A tela que uma notificação pediu para abrir, depois do desbloqueio. */
+  abrir: TelaPedida | null;
 }
+
+/** As telas que uma notificação sabe pedir. */
+export type TelaPedida = 'resumo';
 
 interface Entrada {
   chave: string | null;
@@ -51,6 +56,10 @@ interface FarolAcessoPlugin {
   addListener(
     evento: 'conviteAberto',
     aoReceber: (dados: { link: string }) => void,
+  ): Promise<PluginListenerHandle>;
+  addListener(
+    evento: 'abrirTela',
+    aoReceber: (dados: { tela: TelaPedida }) => void,
   ): Promise<PluginListenerHandle>;
   addListener(
     evento: 'recados',

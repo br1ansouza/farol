@@ -1,5 +1,6 @@
 import {
   Bug,
+  ChartNoAxesColumn,
   ChevronRight,
   Download,
   type LucideIcon,
@@ -14,7 +15,14 @@ import { Avatar } from '@/components/Avatar';
 import { Marca } from '@/components/Marca';
 import type { Aparelho } from '@/lib/grupo';
 
-export type Destino = 'aparelhos' | 'lugares' | 'grupo' | 'diagnostico' | 'perfil' | 'atualizacao';
+export type Destino =
+  | 'aparelhos'
+  | 'lugares'
+  | 'resumo'
+  | 'grupo'
+  | 'diagnostico'
+  | 'perfil'
+  | 'atualizacao';
 
 interface Props {
   nomeDoGrupo: string;
@@ -28,6 +36,12 @@ interface Props {
 const itens: { destino: Destino; rotulo: string; detalhe: string; icone: LucideIcon }[] = [
   { destino: 'aparelhos', rotulo: 'Aparelhos', detalhe: 'Quem está onde', icone: Smartphone },
   { destino: 'lugares', rotulo: 'Lugares', detalhe: 'Casa, trabalho e outros', icone: MapPin },
+  {
+    destino: 'resumo',
+    rotulo: 'Resumo da semana',
+    detalhe: 'Quanto cada um rodou',
+    icone: ChartNoAxesColumn,
+  },
   { destino: 'grupo', rotulo: 'Grupo', detalhe: 'Convites, aparelhos e atualização', icone: Users },
   {
     destino: 'diagnostico',

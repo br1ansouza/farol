@@ -40,6 +40,7 @@ interface Props {
   aoAbrirPerfil: () => void;
   aoPedirPermissoes: () => void;
   aoAbrirAtualizacao: () => void;
+  aoAbrirResumo: () => void;
 }
 
 type Aba = 'aparelhos' | 'lugares';
@@ -63,6 +64,7 @@ export function Mapa({
   aoAbrirPerfil,
   aoPedirPermissoes,
   aoAbrirAtualizacao,
+  aoAbrirResumo,
 }: Props) {
   // Abre com o último estado conhecido de cada aparelho; o servidor atualiza por trás.
   const [grupo, setGrupo] = useState<Grupo | null>(grupoEmCache);
@@ -232,6 +234,7 @@ export function Mapa({
     if (destino === 'diagnostico') return aoAbrirDiagnostico();
     if (destino === 'perfil') return aoAbrirPerfil();
     if (destino === 'atualizacao') return aoAbrirAtualizacao();
+    if (destino === 'resumo') return aoAbrirResumo();
     setSelecionado(null);
     setHistoricoDe(null);
     setCriandoLugar(false);

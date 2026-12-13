@@ -89,6 +89,7 @@ export function limparCache() {
   for (const chave of [CACHE, CACHE_DE_LUGARES, CACHE_DE_PERCURSOS]) localStorage.removeItem(chave);
   tracados.limpar();
   historicos.limpar();
+  periodos.limpar();
 }
 
 export const guardar = (grupo: Grupo) => gravar(CACHE, grupo);
@@ -133,6 +134,21 @@ export const buscarPercursos = async () =>
     CACHE_DE_PERCURSOS,
     (await api<{ percursos: Percurso[] }>('GET', '/api/percursos')).percursos,
   );
+
+const periodos = criarMemoria<Percurso[]>(4, 5 * 60_000);
+
+/** Todos os percursos concluídos do grupo que começaram no período: o que o resumo da semana soma. */
+export async function buscarPercursosDoPeriodo(de: Date, ate: Date): Promise<Percurso[]> {
+  const chave = `${de.toISOString()}|${ate.toISOString()}`;
+  const guardado = periodos.ler(chave);
+  if (guardado) return guardado;
+
+  const { percursos } = await api<{ percursos: Percurso[] }>(
+    'GET',
+    `/api/percursos?de=${encodeURIComponent(de.toISOString())}&ate=${encodeURIComponent(ate.toISOString())}`,
+  );
+  return periodos.gravar(chave, percursos);
+}
 
 export async function buscarTracado(id: string): Promise<[number, number][]> {
   const guardado = tracados.ler(id);
