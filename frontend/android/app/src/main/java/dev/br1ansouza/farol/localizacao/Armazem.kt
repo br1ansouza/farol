@@ -12,6 +12,11 @@ enum class Contador(val chave: String) {
     FALHAS_DE_ENVIO("falhas_de_envio"),
     FALHAS_AO_ARMAR("falhas_ao_armar"),
 
+    // O que mantém a coleta de pé: as conferências periódicas e as vezes em que o
+    // Android recusou o serviço de percurso.
+    CONFERENCIAS("conferencias"),
+    SERVICO_RECUSADO("servico_recusado"),
+
     // Caminho do recado: o aviso chegou, o recado foi buscado, a notificação foi mostrada.
     AVISOS_DE_RECADO("avisos_de_recado"),
     RECADOS_BUSCADOS("recados_buscados"),
@@ -63,6 +68,9 @@ class Armazem(context: Context) {
         s.cerca?.let { put("cerca", JSONObject().put("lat", it.lat).put("lon", it.lon).put("raio", it.raioM.toDouble())) }
         s.ultima?.let { put("ultima", escreverAmostra(it)) }
         s.ancoraParada?.let { put("ancora", escreverAmostra(it)) }
+        s.desde?.let { put("desde", it) }
+        s.sondagemDesde?.let { put("sondagem", it) }
+        s.leituraAvulsaEm?.let { put("leitura_avulsa", it) }
     }.toString()
 
     private fun lerSituacao(texto: String): Situacao {
@@ -76,8 +84,14 @@ class Armazem(context: Context) {
             },
             ultima = json.optJSONObject("ultima")?.let(::lerAmostra),
             ancoraParada = json.optJSONObject("ancora")?.let(::lerAmostra),
+            desde = json.instante("desde"),
+            sondagemDesde = json.instante("sondagem"),
+            leituraAvulsaEm = json.instante("leitura_avulsa"),
         )
     }
+
+    // Ausente no que foi salvo por uma versão anterior do app.
+    private fun JSONObject.instante(chave: String): Long? = if (has(chave)) getLong(chave) else null
 
     private fun escreverAmostra(a: Amostra): JSONObject = JSONObject().apply {
         put("lat", a.lat)

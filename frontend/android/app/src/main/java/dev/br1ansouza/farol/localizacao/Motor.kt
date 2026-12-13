@@ -17,6 +17,7 @@ object Motor {
         executor.execute {
             try {
                 eventos.forEach { processar(app, it) }
+                ServicoDePercurso.retomar(app)
             } finally {
                 aoTerminar()
             }
@@ -47,6 +48,25 @@ object Motor {
             try {
                 val armazem = Armazem(app)
                 if (armazem.ativo) Atuadores.rearmar(app, armazem.situacao)
+            } finally {
+                aoTerminar()
+            }
+        }
+    }
+
+    /**
+     * Conferência periódica: religa o que o Android possa ter derrubado e deixa a
+     * máquina de estados encerrar o que venceu pelo relógio.
+     */
+    fun conferir(context: Context, aoTerminar: () -> Unit = {}) {
+        val app = context.applicationContext
+        executor.execute {
+            try {
+                val armazem = Armazem(app)
+                if (armazem.ativo) {
+                    Atuadores.rearmar(app, armazem.situacao)
+                    processar(app, Evento.Relogio(System.currentTimeMillis()))
+                }
             } finally {
                 aoTerminar()
             }
