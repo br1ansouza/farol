@@ -26,6 +26,8 @@ defmodule Farol.Percursos do
   @tolerancia_do_tracado 0.0001
   # Leitura pior que isso não diz por onde o aparelho passou.
   @precisao_maxima_m 100
+  # Teto do que uma consulta por período devolve: dez dias de um grupo cabem com folga.
+  @maximo_no_periodo 1_000
 
   @doc """
   Recebe as posições novas de um lote, em qualquer ordem, e atualiza os
@@ -111,6 +113,23 @@ defmodule Farol.Percursos do
         where: p.grupo_id == ^grupo_id and not is_nil(p.fim_em),
         order_by: [desc: p.inicio_em],
         limit: ^limite,
+        select: {p, a.nome}
+    )
+  end
+
+  @doc """
+  Percursos concluídos do grupo que começaram dentro de um intervalo, do mais
+  antigo para o mais novo, com o nome do aparelho. É o que alimenta o resumo
+  da semana.
+  """
+  def do_grupo(%Aparelho{grupo_id: grupo_id}, de, ate) do
+    Repo.all(
+      from p in Percurso,
+        join: a in assoc(p, :aparelho),
+        where: p.grupo_id == ^grupo_id and not is_nil(p.fim_em),
+        where: p.inicio_em >= ^de and p.inicio_em < ^ate,
+        order_by: p.inicio_em,
+        limit: @maximo_no_periodo,
         select: {p, a.nome}
     )
   end
