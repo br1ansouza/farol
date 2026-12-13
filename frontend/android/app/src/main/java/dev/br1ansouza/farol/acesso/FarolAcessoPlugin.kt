@@ -17,6 +17,7 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import dev.br1ansouza.farol.localizacao.Armazem
 import dev.br1ansouza.farol.recados.Recados
+import dev.br1ansouza.farol.resumo.ResumoDaSemana
 import dev.br1ansouza.farol.recados.Vibracao
 import org.json.JSONException
 import org.json.JSONObject
@@ -31,15 +32,22 @@ import java.io.IOException
 class FarolAcessoPlugin : Plugin() {
     private var linkPendente: String? = null
 
+    // A tela que uma notificação pediu para abrir, até a interface perguntar por ela.
+    private var telaPendente: String? = null
+
     override fun load() {
         linkPendente = conviteDe(activity.intent)
+        telaPendente = telaDe(activity.intent)
         // Recado buscado pelo código nativo também aparece na tela, se o app estiver aberto.
         Recados.aoReceber = { recados ->
             val mensagens = JSArray()
             for (indice in 0 until recados.length()) mensagens.put(recados.get(indice))
             notifyListeners("recados", JSObject().put("mensagens", mensagens))
         }
-        if (Armazem(context).membro) Recados.agendar(context)
+        if (Armazem(context).membro) {
+            Recados.agendar(context)
+            ResumoDaSemana.agendar(context)
+        }
     }
 
     override fun handleOnDestroy() {
@@ -48,6 +56,10 @@ class FarolAcessoPlugin : Plugin() {
     }
 
     override fun handleOnNewIntent(intent: Intent) {
+        telaDe(intent)?.let { tela ->
+            telaPendente = tela
+            notifyListeners("abrirTela", JSObject().put("tela", tela))
+        }
         val link = conviteDe(intent) ?: return
         linkPendente = link
         notifyListeners("conviteAberto", JSObject().put("link", link))
@@ -62,9 +74,11 @@ class FarolAcessoPlugin : Plugin() {
                 put("servidor", armazem.urlDoServidor ?: JSObject.NULL)
                 put("nomeSugerido", nomeSugerido())
                 put("convite", linkPendente ?: JSObject.NULL)
+                put("abrir", telaPendente ?: JSObject.NULL)
             },
         )
         linkPendente = null
+        telaPendente = null
     }
 
     @PluginMethod
@@ -261,6 +275,7 @@ class FarolAcessoPlugin : Plugin() {
                 idDoAparelho = json.getString("aparelho_id")
             }
             Recados.agendar(context)
+            ResumoDaSemana.agendar(context)
             call.resolve(
                 JSObject().apply {
                     // Só na criação: a chave do grupo aparece uma vez e não fica guardada.
@@ -288,6 +303,10 @@ class FarolAcessoPlugin : Plugin() {
      * entrega direto ao app, ou por farol://entrar, vindo da página do convite. A interface
      * só tira a chave dele; o endereço do servidor nunca vem do convite.
      */
+    // Só as telas que o próprio app sabe pedir: o extra não vira destino livre.
+    private fun telaDe(intent: Intent?): String? =
+        intent?.getStringExtra(ResumoDaSemana.EXTRA_ABRIR)?.takeIf { it == ResumoDaSemana.TELA }
+
     private fun conviteDe(intent: Intent?): String? {
         val dados: Uri = intent?.data ?: return null
         val doApp = dados.scheme == "farol" && dados.host == "entrar"
