@@ -197,12 +197,12 @@ defmodule FarolWeb.MensagemControllerTest do
     assert conn
            |> requisitar(dono, :post, "/api/mensagens", %{
              "para" => outro.aparelho.id,
-             "texto" => "oi"
+             "texto" => "Oi 👋"
            })
            |> json_response(404)
 
     assert build_conn()
-           |> requisitar(dono, :post, "/api/mensagens", %{"texto" => "oi"})
+           |> requisitar(dono, :post, "/api/mensagens", %{"texto" => "Oi 👋"})
            |> json_response(422)
   end
 

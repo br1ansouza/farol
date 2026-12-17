@@ -12,8 +12,22 @@ defmodule Farol.Mensagens do
   alias Farol.Mensagens.Mensagem
   alias Farol.Repo
 
-  @maximo_de_grafemas 60
-  @maximo_de_bytes 240
+  # Recado é só pronto, sem texto livre: o Farol não é um app de conversa. A
+  # lista é a mesma do app (`CompositorDeRecado.tsx`). Conferida aqui, quem chama
+  # a API por fora não escreve o que quiser na notificação dos outros. Recado
+  # novo entra primeiro nesta lista, depois no app.
+  @prontos [
+    "Oi 👋",
+    "Te amo ❤️",
+    "🤨",
+    "Cheguei 🏠",
+    "Tô indo",
+    "Me liga 📞",
+    "Tudo bem?",
+    "😂",
+    "Cuidado ⚠️",
+    "👍"
+  ]
   @envios_por_minuto 12
   # Destinatário que nunca busca não acumula recado para sempre.
   @validade_s 24 * 60 * 60
@@ -170,21 +184,11 @@ defmodule Farol.Mensagens do
     quantas
   end
 
-  # Mesmo cuidado dos nomes (controle, direção de texto, marcas empilhadas), com teto próprio.
-  defp limpar(texto) when is_binary(texto) and byte_size(texto) <= 1_000 do
+  defp limpar(texto) when is_binary(texto) and byte_size(texto) <= 100 do
     limpo =
-      if String.valid?(texto),
-        do:
-          texto
-          |> String.normalize(:nfc)
-          |> String.replace(~r/[\p{Cc}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u, "")
-          |> String.trim(),
-        else: ""
+      if String.valid?(texto), do: texto |> String.normalize(:nfc) |> String.trim(), else: ""
 
-    if limpo != "" and String.length(limpo) <= @maximo_de_grafemas and
-         byte_size(limpo) <= @maximo_de_bytes,
-       do: {:ok, limpo},
-       else: {:error, :invalido}
+    if limpo in @prontos, do: {:ok, limpo}, else: {:error, :invalido}
   end
 
   defp limpar(_), do: {:error, :invalido}
