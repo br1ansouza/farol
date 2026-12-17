@@ -25,8 +25,12 @@ def releaseKeyPassword = signingValue('ANDROID_KEY_PASSWORD', 'keyPassword')
 def releaseKeyAlias = signingValue('ANDROID_KEY_ALIAS', 'keyAlias') ?: 'farol'
 def releaseSigningConfigured = releaseKeystorePath && releaseStorePassword && releaseKeyPassword
 def releaseRequested = gradle.startParameter.taskNames.any { it.toLowerCase().contains('release') }
+// No CI o APK é montado sem a chave por perto (-PsemAssinatura) e assinado depois,
+// em um job que não roda código de dependência. Tem que ser pedido: sem a
+// propriedade, release sem assinatura continua sendo erro.
+def releaseSemAssinatura = project.hasProperty('semAssinatura')
 
-if (releaseRequested && !releaseSigningConfigured) {
+if (releaseRequested && !releaseSigningConfigured && !releaseSemAssinatura) {
     throw new GradleException('Build de release sem assinatura: defina ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD e ANDROID_KEY_PASSWORD ou crie android/keystore.properties.')
 }
 
@@ -69,7 +73,7 @@ android {
     }
     buildTypes {
         release {
-            signingConfig signingConfigs.release
+            signingConfig releaseSemAssinatura ? null : signingConfigs.release
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
