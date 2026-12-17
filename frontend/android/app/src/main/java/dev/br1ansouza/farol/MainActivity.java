@@ -1,5 +1,6 @@
 package dev.br1ansouza.farol;
 
+import android.os.Build;
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;
 import com.getcapacitor.BridgeActivity;
@@ -16,5 +17,10 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(FarolLocalizacaoPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        // O bloqueio do app só vale depois que ele volta para a tela. Sem isto, a lista
+        // de apps recentes continuaria mostrando o mapa com a posição de todo mundo.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(false);
+        }
     }
 }
