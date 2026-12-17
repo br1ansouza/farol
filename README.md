@@ -44,6 +44,26 @@ Projeto pessoal, de uso real. Eu usava um app pronto pra isso, que foi ficando p
 
 <sub>Capturas no emulador, com nomes e trajetos inventados.</sub>
 
+## Na tela inicial, sem abrir o app
+
+O Farol tem widgets. Dá para saber onde a pessoa está só de olhar para a tela inicial do celular.
+
+<div align="center">
+
+<img src="docs/telas/widgets.gif" width="380" alt="Três widgets de pessoa em uma linha: Ana em casa, Caio em movimento de carro a 62 km/h e Eva andando, cada um com uma cena animada">
+
+<img src="docs/telas/widget-casa.gif" width="380" alt="Widget de pessoa em tamanho maior: Ana em casa, com a casa de janela acesa, fumaça na chaminé e céu de noite">
+
+</div>
+
+- **Pessoa**: foto, onde está, desde quando e a bateria. Em casa aparece a casa de janela acesa; em outro lugar salvo, o marcador; andando, alguém caminhando; em veículo, o carro na estrada.
+- **Grupo**: um rosto por aparelho, com a situação de cada um em uma linha.
+- **Percursos de hoje**: quilômetros do dia e o último percurso.
+
+Os três mudam de arrumação conforme o tamanho, de uma linha de altura até o quadrado grande, em tema claro e escuro.
+
+Não custam bateria por existir. O widget não tem relógio próprio: busca os dados de carona, logo depois de um envio de posição ou quando o app sai da tela. A cena anima por alguns segundos cada vez que a tela inicial aparece e depois descansa.
+
 ## O que faz
 
 **Mapa em tempo real.** Cada aparelho é um marcador com a foto ou a inicial. O cartão dele diz se está parado, a pé ou em veículo, em que lugar, há quanto tempo e com quanta bateria.
@@ -57,6 +77,8 @@ Projeto pessoal, de uso real. Eu usava um app pronto pra isso, que foi ficando p
 **Avisos.** Chegada e saída de lugar, bateria em 10% e permanência de 7, 14 e 30 dias no mesmo lugar. Quem fica três horas sem dar notícia aparece como "Sem sinal".
 
 **Histórico.** Dez dias, por dia. O servidor apaga o que passa disso.
+
+**Widgets.** Pessoa, grupo e percursos de hoje na tela inicial, com cena animada para quem está em casa, em um lugar salvo, andando ou em veículo.
 
 ## Como funciona
 
