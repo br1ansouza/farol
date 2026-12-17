@@ -16,6 +16,7 @@ import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import dev.br1ansouza.farol.localizacao.Armazem
+import dev.br1ansouza.farol.localizacao.Fila
 import dev.br1ansouza.farol.recados.Recados
 import dev.br1ansouza.farol.resumo.ResumoDaSemana
 import dev.br1ansouza.farol.recados.Vibracao
@@ -270,6 +271,9 @@ class FarolAcessoPlugin : Plugin() {
 
         try {
             val json = JSONObject(resposta.corpo)
+            // Grupo novo começa sem nada na fila: o que sobrou de antes de entrar
+            // foi registrado para outras pessoas, ou para ninguém.
+            Fila.de(context).limpar()
             Armazem(context).apply {
                 urlDoServidor = servidor
                 idDoAparelho = json.getString("aparelho_id")
