@@ -24,6 +24,10 @@ defmodule Farol.Acesso do
   @falhas_globais 200
   @janela_s 15 * 60
 
+  # Trancar, destrancar e trocar a chave gravam um evento cada. Sem teto, um
+  # aparelho enchia a tabela e tirava da lista o que os outros precisavam ver.
+  @mudancas_no_grupo_por_minuto 10
+
   @tolerancia_do_relogio_s 120
   @janela_de_criacao_s 86_400
 
@@ -300,6 +304,12 @@ defmodule Farol.Acesso do
   # Com a linha do grupo travada, quem não está mais nele não muda nada. Sem isso,
   # o removido que disparasse uma troca de chave na mesma hora desfazia a tranca.
   defp atualizar_grupo(%Aparelho{} = aparelho, mudancas, tipo) do
+    if Limite.permitir?({:grupo, aparelho.id}, @mudancas_no_grupo_por_minuto, 60),
+      do: gravar_no_grupo(aparelho, mudancas, tipo),
+      else: {:error, :muitas_tentativas}
+  end
+
+  defp gravar_no_grupo(%Aparelho{} = aparelho, mudancas, tipo) do
     Repo.transaction(fn ->
       travar_grupo(aparelho.grupo_id)
       if not membro?(aparelho), do: Repo.rollback(:fora_do_grupo)
