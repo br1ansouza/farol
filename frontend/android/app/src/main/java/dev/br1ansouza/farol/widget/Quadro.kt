@@ -53,8 +53,7 @@ data class Retrato(
 enum class Falta(val titulo: String, val detalhe: String) {
     FORA_DE_GRUPO("Sem grupo", "Abra o Farol para criar ou entrar em um grupo."),
     SEM_DADO("Sem dados ainda", "Abra o Farol para carregar o grupo."),
-    PESSOA_SAIU("Fora do grupo", "Este aparelho saiu. Toque e segure para escolher outro."),
-    GRUPO_VAZIO("Grupo vazio", "Convide alguém pelo Farol."),
+    PESSOA_SAIU("Saiu do grupo", "Toque e segure para escolher outra pessoa."),
 }
 
 data class CartaoDaPessoa(
@@ -66,7 +65,7 @@ data class CartaoDaPessoa(
 
 data class CartaoDePercursos(
     val titulo: String,
-    val detalhe: String?,
+    val detalhe: String,
     val ultimo: String?,
     val detalheDoUltimo: String?,
 )
@@ -213,8 +212,9 @@ object Quadro {
 
         val quantas = if (deHoje.size == 1) "1 viagem" else "${deHoje.size} viagens"
         return CartaoDePercursos(
-            titulo = if (deHoje.isEmpty()) "Sem viagens hoje" else ResumoDaSemana.distancia(deHoje.sumOf { it.distanciaM }),
-            detalhe = if (deHoje.isEmpty()) null else "hoje · $quantas",
+            // Sempre um número no lugar do número: dia sem viagem é "0 km", não uma frase em letra grande.
+            titulo = if (deHoje.isEmpty()) "0 km" else ResumoDaSemana.distancia(deHoje.sumOf { it.distanciaM }),
+            detalhe = if (deHoje.isEmpty()) "sem viagens hoje" else "hoje · $quantas",
             ultimo = ultimo?.let { trajeto(it.origem, it.destino) },
             detalheDoUltimo = ultimo?.let {
                 val inicio = if (diasAtras(it.inicioEm, agora, fuso) == 0L) hora(it.inicioEm, fuso) else quando(it.inicioEm, agora, fuso)

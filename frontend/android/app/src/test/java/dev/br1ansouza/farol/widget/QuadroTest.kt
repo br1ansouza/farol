@@ -211,7 +211,7 @@ class QuadroTest {
     fun `sem viagem hoje, mostra a ultima de ontem`() {
         val percursos = listOf(percurso(em(15, 18, 5), 9_000.0, origem = "Trabalho", destino = "Casa"))
         assertEquals(
-            CartaoDePercursos("Sem viagens hoje", null, "Trabalho → Casa", "ontem, 18:05 · 23 min · 9,0 km"),
+            CartaoDePercursos("0 km", "sem viagens hoje", "Trabalho → Casa", "ontem, 18:05 · 23 min · 9,0 km"),
             Quadro.cartaoDePercursos(percursos, "a", agora, fuso),
         )
     }
@@ -219,7 +219,7 @@ class QuadroTest {
     @Test
     fun `sem percurso nenhum, nao ha ultimo`() {
         assertEquals(
-            CartaoDePercursos("Sem viagens hoje", null, null, null),
+            CartaoDePercursos("0 km", "sem viagens hoje", null, null),
             Quadro.cartaoDePercursos(emptyList(), "a", agora, fuso),
         )
     }

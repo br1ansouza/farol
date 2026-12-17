@@ -120,7 +120,7 @@ internal object Desenho {
             rosto(app, this, pessoa, ROSTO_PEQUENO_DP)
             setTextViewText(R.id.nome, pessoa.nome)
             setTextViewText(R.id.titulo, cartao.titulo)
-            texto(this, R.id.detalhe, cartao.detalhe)
+            setTextViewText(R.id.detalhe, cartao.detalhe)
             texto(this, R.id.ultimo_titulo, cartao.ultimo.takeIf { comUltimo })
             texto(this, R.id.ultimo_detalhe, cartao.detalheDoUltimo.takeIf { comUltimo })
         }
