@@ -15,6 +15,7 @@ import dev.br1ansouza.farol.acesso.Api
 import dev.br1ansouza.farol.acesso.Sessao
 import dev.br1ansouza.farol.recados.Recados
 import dev.br1ansouza.farol.recados.ServicoDeRecados
+import dev.br1ansouza.farol.widget.Widgets
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
@@ -108,6 +109,8 @@ object Remessa {
             Resultado.FALHOU -> falhasSeguidas++
             else -> Unit
         }
+        // O servidor acabou de responder e o aparelho está acordado: os widgets aproveitam.
+        Widgets.aposRemessa(context.applicationContext, resultado)
         return resultado
     }
 

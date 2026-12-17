@@ -66,6 +66,11 @@ defmodule Farol.Percursos.Segmentacao do
   @media_minima_a_pe_ms 0.5
   # Uma ou duas leituras fora do lugar podem ser erro; a partir daqui, não.
   @leituras_minimas 3
+  # O aparelho lê no máximo a cada 3 s. Leitura mais colada que isto na anterior
+  # não acrescenta nada, e é ela que deixaria a busca de paradas cara: sem este
+  # piso, quem manda milhares de posições no mesmo minuto faz cada lote custar
+  # o quadrado do que já mandou.
+  @intervalo_minimo_us 1_000_000
 
   @doc "Tempo no mesmo lugar, em segundos, a partir do qual a viagem acabou."
   def parada_minima_s, do: @parada_minima_s
@@ -81,7 +86,7 @@ defmodule Farol.Percursos.Segmentacao do
   def separar([], _ate), do: []
 
   def separar(leituras, ate) do
-    pontos = leituras |> Enum.map(&ponto/1) |> sem_saltos() |> List.to_tuple()
+    pontos = leituras |> Enum.map(&ponto/1) |> espacadas() |> sem_saltos() |> List.to_tuple()
     ate_us = max(DateTime.to_unix(ate, :microsecond), elem(pontos, tuple_size(pontos) - 1).us)
 
     viagens(pontos, pontos |> paradas(ate_us, 0, []) |> juntar())
@@ -97,6 +102,17 @@ defmodule Farol.Percursos.Segmentacao do
       velocidade: leitura.velocidade_ms,
       em_veiculo: leitura.estado == "em_veiculo"
     }
+  end
+
+  defp espacadas([primeira | resto]) do
+    {mantidas, _ultima} =
+      Enum.reduce(resto, {[primeira], primeira}, fn ponto, {mantidas, ultima} ->
+        if ponto.us - ultima.us >= @intervalo_minimo_us,
+          do: {[ponto | mantidas], ponto},
+          else: {mantidas, ultima}
+      end)
+
+    Enum.reverse(mantidas)
   end
 
   # Uma leitura sozinha a uma distância impossível da anterior, com a seguinte de

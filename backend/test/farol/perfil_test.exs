@@ -130,4 +130,12 @@ defmodule Farol.PerfilTest do
     assert {:error, :invalido} = Perfil.renomear(aparelho, String.duplicate("a", 41))
     assert Repo.reload!(aparelho).nome == "Brian 🏍️ / moto"
   end
+
+  test "aparelho não pode se chamar como o app" do
+    %{aparelho: dono} = Farol.AcessoFixtures.grupo_fixture()
+
+    assert {:error, :invalido} = Farol.Perfil.renomear(dono, "Farol")
+    assert {:error, :invalido} = Farol.Perfil.renomear(dono, "  farol ")
+    assert {:ok, %{nome: "Farol da Barra"}} = Farol.Perfil.renomear(dono, "Farol da Barra")
+  end
 end

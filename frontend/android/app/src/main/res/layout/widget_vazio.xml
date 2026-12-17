@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sem grupo, sem dado ainda ou antes do primeiro desenho: nunca um quadro em branco. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    style="@style/FarolWidget.Fundo"
+    android:orientation="vertical">
+
+    <ImageView
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/ic_widget_farol" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="bottom"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/titulo"
+            style="@style/FarolWidget.Texto.Titulo"
+            android:text="@string/app_name" />
+
+        <TextView
+            android:id="@+id/detalhe"
+            style="@style/FarolWidget.Texto.Secundario"
+            android:maxLines="3" />
+    </LinearLayout>
+</LinearLayout>

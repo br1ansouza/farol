@@ -99,7 +99,7 @@ Nenhum achado crítico ou alto. O isolamento entre grupos continuou de pé.
 | S5 | Média | Alertas e atualizações de segurança do Dependabot desligados: aviso novo só aparece no próximo push | Aberto: configuração do repositório |
 | S6 | Média | No Render, o último salto de `x-forwarded-for` pode ser um endereço compartilhado por muita gente. Se for, a cota por origem vale para todos juntos: dez chaves erradas de um estranho travam a entrada dos outros | A conferir no ar, ver `docs/DEPLOY.md` |
 | S7 | Baixa | Rotas sem credencial consultam o banco sem limite: `/api/saude` e qualquer requisição com assinatura inválida de um identificador bem formado | Em parte: `/api/saude` não consulta mais o banco. A assinatura inválida continua consultando; com o banco em plano que cobra por hora ligado, isso também gasta a cota |
-| S8 | Baixa | O contador global de entrada (M3) ainda enche com cerca de vinte endereços mandando chave bem formada e errada. A chave tem 256 bits: o contador não protege nada que o limite por origem já não proteja | Aberto |
+| S8 | Baixa | O contador global de entrada (M3) ainda enche com cerca de vinte endereços mandando chave bem formada e errada. A chave tem 256 bits: o contador não protege nada que o limite por origem já não proteja | Corrigido em 17/12/2026: o bloqueio somado de todas as origens saiu; fica só o limite por origem |
 
 S1 não foi reproduzido em aparelho: saiu da leitura do servidor e do código Kotlin. O
 reenvio automático é comportamento conhecido do cliente HTTP do Android em rede instável.

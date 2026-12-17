@@ -33,37 +33,42 @@ defmodule Farol.MensagensTest do
   test "não envia para outro grupo, para si mesmo nem para quem não existe", %{de: de} do
     %{aparelho: de_fora} = grupo_fixture("Outro")
 
-    assert {:error, :nao_encontrado} = Mensagens.enviar(de, de_fora.id, "oi")
-    assert {:error, :nao_encontrado} = Mensagens.enviar(de, de.id, "oi")
-    assert {:error, :nao_encontrado} = Mensagens.enviar(de, Ecto.UUID.generate(), "oi")
-    assert {:error, :invalido} = Mensagens.enviar(de, "nao-e-uuid", "oi")
+    assert {:error, :nao_encontrado} = Mensagens.enviar(de, de_fora.id, "Oi 👋")
+    assert {:error, :nao_encontrado} = Mensagens.enviar(de, de.id, "Oi 👋")
+    assert {:error, :nao_encontrado} = Mensagens.enviar(de, Ecto.UUID.generate(), "Oi 👋")
+    assert {:error, :invalido} = Mensagens.enviar(de, "nao-e-uuid", "Oi 👋")
     assert Mensagens.buscar_pendentes(de_fora) == []
   end
 
-  test "recusa texto vazio, comprido demais ou que não é texto", %{de: de, para: para} do
+  test "só aceita os recados prontos do app: texto livre, vazio ou que não é texto é recusado", %{
+    de: de,
+    para: para
+  } do
     assert {:error, :invalido} = Mensagens.enviar(de, para.id, "   ")
-    assert {:error, :invalido} = Mensagens.enviar(de, para.id, String.duplicate("a", 61))
+    assert {:error, :invalido} = Mensagens.enviar(de, para.id, "chegou em Casa")
+    assert {:error, :invalido} = Mensagens.enviar(de, para.id, "Te amo")
     assert {:error, :invalido} = Mensagens.enviar(de, para.id, nil)
-    assert {:ok, _} = Mensagens.enviar(de, para.id, String.duplicate("a", 60))
+    assert {:ok, _} = Mensagens.enviar(de, para.id, "Cheguei 🏠")
+    assert Mensagens.buscar_pendentes(para) |> Enum.map(& &1.texto) == ["Cheguei 🏠"]
   end
 
   test "limita a quantidade de recados por minuto", %{de: de, para: para} do
-    for _ <- 1..12, do: {:ok, _} = Mensagens.enviar(de, para.id, "oi")
+    for _ <- 1..12, do: {:ok, _} = Mensagens.enviar(de, para.id, "Oi 👋")
 
-    assert {:error, :muitas_tentativas} = Mensagens.enviar(de, para.id, "oi")
+    assert {:error, :muitas_tentativas} = Mensagens.enviar(de, para.id, "Oi 👋")
   end
 
   test "recado entregue é apagado na limpeza; pendente recente fica", %{de: de, para: para} do
-    {:ok, _} = Mensagens.enviar(de, para.id, "primeiro")
+    {:ok, _} = Mensagens.enviar(de, para.id, "Tudo bem?")
     [_] = Mensagens.buscar_pendentes(para)
-    {:ok, _} = Mensagens.enviar(de, para.id, "segundo")
+    {:ok, _} = Mensagens.enviar(de, para.id, "👍")
 
     assert Mensagens.limpar_antigas() == 1
-    assert [%{texto: "segundo"}] = Mensagens.buscar_pendentes(para)
+    assert [%{texto: "👍"}] = Mensagens.buscar_pendentes(para)
   end
 
   test "recado que ninguém buscou em um dia vence", %{de: de, para: para} do
-    {:ok, _} = Mensagens.enviar(de, para.id, "velho")
+    {:ok, _} = Mensagens.enviar(de, para.id, "Tô indo")
     amanha = DateTime.add(DateTime.utc_now(), 25 * 3600, :second)
 
     assert Mensagens.limpar_antigas(amanha) == 1
@@ -73,7 +78,7 @@ defmodule Farol.MensagensTest do
   test "saber se há recado pendente acompanha o envio e a busca", %{de: de, para: para} do
     refute Mensagens.ha_pendentes?(para)
 
-    {:ok, _} = Mensagens.enviar(de, para.id, "oi")
+    {:ok, _} = Mensagens.enviar(de, para.id, "Oi 👋")
     assert Mensagens.ha_pendentes?(para)
     refute Mensagens.ha_pendentes?(de)
 

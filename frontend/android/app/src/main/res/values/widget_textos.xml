@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_pessoa">Pessoa</string>
+    <string name="widget_pessoa_descricao">Onde uma pessoa do grupo está, desde quando, e a bateria dela.</string>
+    <string name="widget_grupo">Grupo</string>
+    <string name="widget_grupo_descricao">Um rosto por aparelho, com o que cada um está fazendo.</string>
+    <string name="widget_percursos">Percursos de hoje</string>
+    <string name="widget_percursos_descricao">Quanto uma pessoa rodou hoje e o último percurso dela.</string>
+    <string name="widget_escolha_titulo">Quem aparece neste widget</string>
+    <string name="widget_escolha_carregando">Buscando o grupo</string>
+    <string name="widget_mais_gente">+%1$d no Farol</string>
+
+    <!-- Exemplo mostrado na galeria de widgets do Android. Nomes e números inventados. -->
+    <string name="previa_nome" translatable="false">Ana</string>
+    <string name="previa_inicial" translatable="false">A</string>
+    <string name="previa_titulo" translatable="false">Em Casa</string>
+    <string name="previa_detalhe" translatable="false">desde 14:20</string>
+    <string name="previa_bateria" translatable="false">82%</string>
+    <string name="previa_visto" translatable="false">Visto às 15:05</string>
+    <string name="previa_distancia" translatable="false">42,3 km</string>
+    <string name="previa_viagens" translatable="false">hoje · 3 viagens</string>
+    <string name="previa_trajeto" translatable="false">Casa → Trabalho</string>
+    <string name="previa_trajeto_detalhe" translatable="false">08:40 · 23 min · 12,4 km</string>
+    <string name="previa_linha_1" translatable="false">Em Casa desde 14:20</string>
+    <string name="previa_nome_2" translatable="false">Caio</string>
+    <string name="previa_inicial_2" translatable="false">C</string>
+    <string name="previa_linha_2" translatable="false">62 km/h desde 15:00</string>
+    <string name="previa_nome_3" translatable="false">Bia</string>
+    <string name="previa_inicial_3" translatable="false">B</string>
+    <string name="previa_linha_3" translatable="false">Sem sinal · 11:02</string>
+</resources>

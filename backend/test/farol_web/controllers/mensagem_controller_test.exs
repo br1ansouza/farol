@@ -197,12 +197,12 @@ defmodule FarolWeb.MensagemControllerTest do
     assert conn
            |> requisitar(dono, :post, "/api/mensagens", %{
              "para" => outro.aparelho.id,
-             "texto" => "oi"
+             "texto" => "Oi 👋"
            })
            |> json_response(404)
 
     assert build_conn()
-           |> requisitar(dono, :post, "/api/mensagens", %{"texto" => "oi"})
+           |> requisitar(dono, :post, "/api/mensagens", %{"texto" => "Oi 👋"})
            |> json_response(422)
   end
 
@@ -220,5 +220,24 @@ defmodule FarolWeb.MensagemControllerTest do
     padrao = Application.fetch_env!(:farol, :fluxo_de_recados)
     Application.put_env(:farol, :fluxo_de_recados, duracao_ms: 200, pulso_ms: 100)
     on_exit(fn -> Application.put_env(:farol, :fluxo_de_recados, padrao) end)
+  end
+
+  test "abrir fluxo demais no mesmo minuto é recusado, só para aquele aparelho", %{
+    dono: dono,
+    visita: visita
+  } do
+    for _ <- 1..20, do: Limite.permitir?({:fluxo, visita.aparelho.id}, 20, 60)
+
+    assert build_conn() |> requisitar(visita, :get, "/api/mensagens/fluxo") |> json_response(429)
+    assert build_conn() |> requisitar(dono, :get, "/api/mensagens/fluxo") |> response(200)
+  end
+
+  test "pedir token de socket demais no mesmo minuto é recusado", %{dono: dono, visita: visita} do
+    for _ <- 1..20 do
+      assert build_conn() |> requisitar(visita, :post, "/api/socket") |> json_response(200)
+    end
+
+    assert build_conn() |> requisitar(visita, :post, "/api/socket") |> json_response(429)
+    assert build_conn() |> requisitar(dono, :post, "/api/socket") |> json_response(200)
   end
 end

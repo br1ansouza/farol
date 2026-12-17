@@ -72,6 +72,19 @@ defmodule Farol.AcessoTest do
   end
 
   describe "entrar/3" do
+    # A chave tem 256 bits: errar não aproxima ninguém dela. Um bloqueio somado de
+    # todas as origens só dava a um estranho o botão de fechar a entrada de todos.
+    test "chaves erradas vindas de muitos endereços não fecham a entrada de quem tem a certa" do
+      %{chave: chave} = grupo_fixture()
+      errada = String.duplicate("A", 43)
+
+      for a <- 1..30, _ <- 1..10 do
+        assert {:error, :recusado} = Acesso.entrar(errada, aparelho_novo(), {172, 16, 9, a})
+      end
+
+      assert {:ok, _} = Acesso.entrar(chave, aparelho_novo(), {172, 16, 10, 1})
+    end
+
     test "entra com a chave e todos ficam sabendo" do
       %{aparelho: primeiro, chave: chave} = grupo_fixture()
 
@@ -134,16 +147,6 @@ defmodule Farol.AcessoTest do
       assert {:ok, _} = Acesso.entrar(chave, aparelho_novo(), ip())
     end
 
-    test "muitas chaves bem formadas e erradas travam a entrada de todo mundo por um tempo" do
-      %{chave: chave} = grupo_fixture()
-      adivinhada = String.duplicate("a", 43)
-
-      for n <- 1..200,
-          do: Acesso.entrar(adivinhada, aparelho_novo(), {10, 1, div(n, 250), rem(n, 250)})
-
-      assert {:error, :muitas_tentativas} = Acesso.entrar(chave, aparelho_novo(), ip())
-    end
-
     test "endereços do mesmo prefixo ipv6 contam juntos" do
       %{chave: chave} = grupo_fixture()
 
@@ -163,6 +166,22 @@ defmodule Farol.AcessoTest do
     end
   end
 
+  describe "mudanças no grupo" do
+    test "trancar e destrancar sem parar é recusado, só para aquele aparelho" do
+      %{aparelho: primeiro, chave: chave} = grupo_fixture()
+      %{aparelho: segundo} = entrar_fixture(chave)
+
+      for _ <- 1..5 do
+        assert :ok = Acesso.trancar(primeiro)
+        assert :ok = Acesso.destrancar(primeiro)
+      end
+
+      assert {:error, :muitas_tentativas} = Acesso.trancar(primeiro)
+      assert {:error, :muitas_tentativas} = Acesso.trocar_chave(primeiro)
+      assert :ok = Acesso.trancar(segundo)
+    end
+  end
+
   describe "remover_aparelho/2" do
     test "remove do próprio grupo e apaga o aparelho" do
       %{aparelho: primeiro, chave: chave} = grupo_fixture()
@@ -173,6 +192,31 @@ defmodule Farol.AcessoTest do
 
       assert [%{tipo: "aparelho_removido", nome_do_aparelho: "Segundo"} | _] =
                Acesso.eventos(primeiro)
+    end
+
+    # A requisição do removido já tinha passado pela autenticação quando a
+    # remoção aconteceu: o servidor ainda tem o aparelho dele na mão.
+    test "quem foi removido no meio do pedido não troca a chave nem destranca o grupo" do
+      %{aparelho: primeiro, chave: chave} = grupo_fixture()
+      %{aparelho: segundo} = entrar_fixture(chave)
+      :ok = Acesso.remover_aparelho(primeiro, segundo.id)
+
+      assert {:error, :fora_do_grupo} = Acesso.trocar_chave(segundo)
+      assert {:error, :fora_do_grupo} = Acesso.destrancar(segundo)
+      assert {:error, :fora_do_grupo} = Acesso.trancar(segundo)
+
+      assert %{grupo: %{trancado: true}} = Acesso.grupo_de(primeiro)
+      refute Enum.any?(Acesso.eventos(primeiro), &(&1.tipo == "chave_trocada"))
+    end
+
+    test "quem foi removido no meio do pedido não remove ninguém" do
+      %{aparelho: primeiro, chave: chave} = grupo_fixture()
+      %{aparelho: segundo} = entrar_fixture(chave)
+      %{aparelho: terceiro} = entrar_fixture(chave)
+      :ok = Acesso.remover_aparelho(primeiro, segundo.id)
+
+      assert {:error, :fora_do_grupo} = Acesso.remover_aparelho(segundo, terceiro.id)
+      assert %{aparelhos: [_, _]} = Acesso.grupo_de(primeiro)
     end
 
     test "remover outro aparelho invalida a chave e tranca o grupo" do

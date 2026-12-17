@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Exemplo da galeria de widgets: as linhas de verdade são montadas pelo código. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/FarolWidget.Fundo"
+    android:gravity="center_vertical"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp">
+
+        <TextView
+            style="@style/FarolWidget.Inicial"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_marginEnd="8dp"
+            android:text="@string/previa_inicial"
+            android:textSize="12sp" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/FarolWidget.Texto.Corpo"
+                android:text="@string/previa_nome" />
+
+            <TextView
+                style="@style/FarolWidget.Texto.Apoio"
+                android:text="@string/previa_linha_1"
+                android:textColor="@color/widget_secundario" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp">
+
+        <TextView
+            style="@style/FarolWidget.Inicial"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_marginEnd="8dp"
+            android:text="@string/previa_inicial_2"
+            android:textSize="12sp" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/FarolWidget.Texto.Corpo"
+                android:text="@string/previa_nome_2" />
+
+            <TextView
+                style="@style/FarolWidget.Texto.Apoio"
+                android:text="@string/previa_linha_2"
+                android:textColor="@color/widget_secundario" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp">
+
+        <TextView
+            style="@style/FarolWidget.Inicial"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_marginEnd="8dp"
+            android:text="@string/previa_inicial_3"
+            android:textSize="12sp" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/FarolWidget.Texto.Corpo"
+                android:text="@string/previa_nome_3" />
+
+            <TextView
+                style="@style/FarolWidget.Texto.Apoio"
+                android:text="@string/previa_linha_3"
+                android:textColor="@color/widget_secundario" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

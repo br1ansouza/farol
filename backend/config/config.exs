@@ -32,6 +32,11 @@ config :logger, :default_formatter,
 # (IP, ou /64 em IPv6) e no servidor inteiro.
 config :farol, grupos_por_dia: [por_origem: 3, no_servidor: 30]
 
+# Quanto um aparelho pode mandar. O app guarda até 20 mil posições sem rede e
+# sobe em lotes de 500, 40 lotes seguidos; lendo a cada 3 s o dia inteiro, gera
+# menos de 29 mil. Acima disto não é o app.
+config :farol, cota_de_posicoes: [lotes_por_minuto: 120, por_dia: 40_000]
+
 # O app que abre os links de convite: pacote e impressão digital (SHA-256) do
 # certificado que assina o APK de release. A impressão é pública: sai no log do
 # workflow do APK e em qualquer APK instalado.

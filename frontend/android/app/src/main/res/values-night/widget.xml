@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_fundo">#18191b</color>
+    <color name="widget_superficie">#212225</color>
+    <color name="widget_borda">#363a3f</color>
+    <color name="widget_texto">#edeef0</color>
+    <color name="widget_secundario">#b0b4ba</color>
+    <color name="widget_apoio">#8b9099</color>
+
+    <style name="FarolWidget.Escolha" parent="@android:style/Theme.DeviceDefault.Dialog.NoActionBar">
+        <item name="android:windowBackground">@drawable/widget_fundo</item>
+    </style>
+</resources>

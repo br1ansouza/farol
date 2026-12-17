@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos daqui são o exemplo da galeria de widgets; na tela inicial o código troca todos. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    style="@style/FarolWidget.Fundo"
+    android:orientation="vertical">
+
+    <RelativeLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <FrameLayout
+            android:layout_width="40dp"
+            android:layout_height="40dp">
+
+            <TextView
+                android:id="@+id/rosto_inicial"
+                style="@style/FarolWidget.Inicial"
+                android:text="@string/previa_inicial"
+                android:textSize="16sp" />
+
+            <ImageView
+                android:id="@+id/rosto_foto"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:foreground="@drawable/widget_anel"
+                android:importantForAccessibility="no"
+                android:visibility="gone" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/bateria"
+            style="@style/FarolWidget.Texto.Apoio"
+            android:layout_width="wrap_content"
+            android:layout_alignParentEnd="true"
+            android:layout_centerVertical="true"
+            android:text="@string/previa_bateria" />
+
+        <ImageView
+            android:id="@+id/bateria_icone"
+            android:layout_width="14dp"
+            android:layout_height="14dp"
+            android:layout_centerVertical="true"
+            android:layout_marginEnd="4dp"
+            android:layout_toStartOf="@id/bateria"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_widget_bateria" />
+    </RelativeLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="bottom"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/nome"
+            style="@style/FarolWidget.Texto.Secundario"
+            android:text="@string/previa_nome" />
+
+        <TextView
+            android:id="@+id/titulo"
+            style="@style/FarolWidget.Texto.Titulo"
+            android:text="@string/previa_titulo" />
+
+        <TextView
+            android:id="@+id/detalhe"
+            style="@style/FarolWidget.Texto.Secundario"
+            android:text="@string/previa_detalhe" />
+
+        <TextView
+            android:id="@+id/visto"
+            style="@style/FarolWidget.Texto.Apoio"
+            android:layout_marginTop="2dp"
+            android:text="@string/previa_visto" />
+    </LinearLayout>
+</LinearLayout>

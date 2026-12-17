@@ -18,11 +18,15 @@ defmodule Farol.Acesso do
   # prazo o grupo para de aceitar aparelho novo até alguém destrancar.
   @prazo_aberto_s 24 * 60 * 60
 
+  # Por origem, e só por origem: a chave tem 256 bits, então um contador somado
+  # de todos os endereços não protegia nada e deixava poucos deles fecharem a
+  # entrada de todo mundo.
   @tentativas_por_ip 10
-  # Falhas somadas de todas as origens. Só conta chave bem formada que não abriu
-  # nada: lixo enviado de muitos endereços não tranca a entrada de quem tem a chave.
-  @falhas_globais 200
   @janela_s 15 * 60
+
+  # Trancar, destrancar e trocar a chave gravam um evento cada. Sem teto, um
+  # aparelho enchia a tabela e tirava da lista o que os outros precisavam ver.
+  @mudancas_no_grupo_por_minuto 10
 
   @tolerancia_do_relogio_s 120
   @janela_de_criacao_s 86_400
@@ -85,17 +89,11 @@ defmodule Farol.Acesso do
   """
   def entrar(chave, atributos_do_aparelho, ip) do
     with :ok <- limitar({:entrar, origem(ip)}, @tentativas_por_ip),
-         :ok <- sem_excesso_de_falhas(:entrar_global),
          {:ok, nome, chave_publica} <- dados_do_aparelho(atributos_do_aparelho),
          true <- bem_formada?(chave),
          {:ok, entrada} <- Repo.transaction(fn -> entrar_no_grupo(chave, nome, chave_publica) end) do
       {:ok, entrada}
     else
-      {:error, :recusado} ->
-        # Chave com cara de chave que não abriu grupo nenhum: tentativa de adivinhar.
-        Limite.registrar(:entrar_global, @janela_s)
-        {:error, :recusado}
-
       {:error, :muitas_tentativas} = erro ->
         erro
 
@@ -216,13 +214,14 @@ defmodule Farol.Acesso do
   def trocar_chave(%Aparelho{} = aparelho) do
     chave = nova_chave()
 
-    atualizar_grupo(
-      aparelho,
-      [chave_hash: hash(chave), trancado: false, tranca_sozinho_em: prazo()],
-      "chave_trocada"
-    )
-
-    {:ok, chave}
+    with :ok <-
+           atualizar_grupo(
+             aparelho,
+             [chave_hash: hash(chave), trancado: false, tranca_sozinho_em: prazo()],
+             "chave_trocada"
+           ) do
+      {:ok, chave}
+    end
   end
 
   @doc """
@@ -231,8 +230,8 @@ defmodule Farol.Acesso do
   """
   def remover_aparelho(%Aparelho{} = autor, alvo_id) do
     with {:ok, alvo_id} <- Ecto.UUID.cast(alvo_id),
-         %Aparelho{} = alvo <- Repo.get_by(Aparelho, id: alvo_id, grupo_id: autor.grupo_id) do
-      {:ok, _} = Repo.transaction(fn -> apagar_aparelho(autor, alvo) end)
+         %Aparelho{} = alvo <- Repo.get_by(Aparelho, id: alvo_id, grupo_id: autor.grupo_id),
+         {:ok, _} <- Repo.transaction(fn -> apagar_aparelho(autor, alvo) end) do
       Memoria.esquecer_aparelho(alvo.id)
 
       # Derruba na hora o socket do aparelho removido, se estiver aberto.
@@ -250,13 +249,18 @@ defmodule Farol.Acesso do
 
       :ok
     else
+      {:error, :fora_do_grupo} = erro -> erro
       _ -> {:error, :nao_encontrado}
     end
   end
 
   defp apagar_aparelho(autor, alvo) do
     # Trava a linha do grupo, como a entrada faz: sair e entrar ao mesmo tempo não se atropelam.
-    Repo.one!(from g in Grupo, where: g.id == ^autor.grupo_id, select: g.id, lock: "FOR UPDATE")
+    travar_grupo(autor.grupo_id)
+    # Com a trava na mão: quem foi removido enquanto pedia não remove ninguém, e
+    # o alvo que outro já tirou não existe mais.
+    if not membro?(autor), do: Repo.rollback(:fora_do_grupo)
+    if not membro?(alvo), do: Repo.rollback(:nao_encontrado)
     Repo.delete!(alvo)
 
     if quantos_aparelhos(autor.grupo_id) == 0 do
@@ -290,18 +294,38 @@ defmodule Farol.Acesso do
     )
   end
 
+  # A requisição foi autenticada antes: até aqui o aparelho pode ter sido removido.
+  # Com a linha do grupo travada, quem não está mais nele não muda nada. Sem isso,
+  # o removido que disparasse uma troca de chave na mesma hora desfazia a tranca.
   defp atualizar_grupo(%Aparelho{} = aparelho, mudancas, tipo) do
-    {:ok, _} =
-      Repo.transaction(fn ->
-        Repo.update_all(from(g in Grupo, where: g.id == ^aparelho.grupo_id),
-          set: [{:updated_at, DateTime.utc_now()} | mudancas]
-        )
-
-        Repo.insert!(evento(aparelho, tipo))
-      end)
-
-    :ok
+    if Limite.permitir?({:grupo, aparelho.id}, @mudancas_no_grupo_por_minuto, 60),
+      do: gravar_no_grupo(aparelho, mudancas, tipo),
+      else: {:error, :muitas_tentativas}
   end
+
+  defp gravar_no_grupo(%Aparelho{} = aparelho, mudancas, tipo) do
+    Repo.transaction(fn ->
+      travar_grupo(aparelho.grupo_id)
+      if not membro?(aparelho), do: Repo.rollback(:fora_do_grupo)
+
+      Repo.update_all(from(g in Grupo, where: g.id == ^aparelho.grupo_id),
+        set: [{:updated_at, DateTime.utc_now()} | mudancas]
+      )
+
+      Repo.insert!(evento(aparelho, tipo))
+    end)
+    |> case do
+      {:ok, _} -> :ok
+      {:error, :fora_do_grupo} = erro -> erro
+    end
+  end
+
+  defp travar_grupo(grupo_id) do
+    Repo.one(from g in Grupo, where: g.id == ^grupo_id, select: g.id, lock: "FOR UPDATE")
+  end
+
+  defp membro?(%Aparelho{id: id, grupo_id: grupo_id}),
+    do: Repo.exists?(from a in Aparelho, where: a.id == ^id and a.grupo_id == ^grupo_id)
 
   defp aceita_novos?(%Grupo{trancado: trancado, tranca_sozinho_em: ate}) do
     not trancado and DateTime.compare(DateTime.utc_now(), ate) == :lt
@@ -322,7 +346,7 @@ defmodule Farol.Acesso do
 
   defp dados_do_aparelho(%{"nome" => nome, "chave_publica" => chave_publica})
        when is_binary(chave_publica) do
-    with {:ok, nome} <- nome(nome),
+    with {:ok, nome} <- Nome.de_aparelho(nome),
          {:ok, der} <- Base.decode64(chave_publica),
          true <- Assinatura.chave_valida?(der) do
       {:ok, nome, der}
@@ -338,12 +362,6 @@ defmodule Farol.Acesso do
       {:ok, limpo} -> {:ok, limpo}
       :error -> {:error, :invalido}
     end
-  end
-
-  defp sem_excesso_de_falhas(chave) do
-    if Limite.bloqueado?(chave, @falhas_globais, @janela_s),
-      do: {:error, :muitas_tentativas},
-      else: :ok
   end
 
   # 256 bits em base64url sem preenchimento: sempre 43 caracteres.

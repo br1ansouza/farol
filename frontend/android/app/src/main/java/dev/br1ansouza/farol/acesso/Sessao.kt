@@ -18,8 +18,10 @@ object Sessao {
         Atuadores.desligarTudo(app)
         Recados.cancelar(app)
         ResumoDaSemana.cancelar(app)
-        Fila.de(app).limpar()
+        // Primeiro a coleta para de valer, depois a fila é apagada: posição que chegasse
+        // entre uma coisa e outra ficaria guardada e subiria para o próximo grupo.
         Armazem(app).esquecerGrupo()
+        Fila.de(app).limpar()
         Credencial.apagar()
         File(app.cacheDir, "fotos").deleteRecursively()
         // O último estado do grupo fica em cache na WebView; sai junto.

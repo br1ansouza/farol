@@ -55,7 +55,7 @@ defmodule FarolWeb.GrupoChannelTest do
     assert {:error, _} = subscribe_and_join(socket, "caixa:#{de.id}")
     assert {:ok, _, _} = subscribe_and_join(socket, "caixa:#{para.id}")
 
-    {:ok, _} = Farol.Mensagens.enviar(de, para.id, "oi 👋")
+    {:ok, _} = Farol.Mensagens.enviar(de, para.id, "Oi 👋")
     # O aviso não carrega o texto: o conteúdo só sai em requisição assinada.
     assert_push "mensagem", aviso
     assert aviso == %{}

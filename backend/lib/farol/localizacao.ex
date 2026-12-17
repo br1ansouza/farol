@@ -3,6 +3,7 @@ defmodule Farol.Localizacao do
   Recebe e guarda as posições enviadas pelos aparelhos.
   """
 
+  alias Farol.Acesso.Limite
   alias Farol.Localizacao.{Estado, Posicao}
   alias Farol.Percursos
   alias Farol.Repo
@@ -25,6 +26,20 @@ defmodule Farol.Localizacao do
     do: {:error, :lote_grande_demais}
 
   def registrar_lote(aparelho_id, posicoes, agora) when is_list(posicoes) do
+    if cabe_na_cota?(aparelho_id, length(posicoes)),
+      do: gravar_lote(aparelho_id, posicoes, agora),
+      else: {:error, :muitas_tentativas}
+  end
+
+  # O lote recusado fica na fila do aparelho, que tenta de novo mais tarde.
+  defp cabe_na_cota?(aparelho_id, quantas) do
+    cota = Application.fetch_env!(:farol, :cota_de_posicoes)
+
+    Limite.permitir?({:lotes, aparelho_id}, cota[:lotes_por_minuto], 60) and
+      Limite.permitir?({:posicoes, aparelho_id}, cota[:por_dia], 86_400, max(quantas, 1))
+  end
+
+  defp gravar_lote(aparelho_id, posicoes, agora) do
     {validas, rejeitadas} =
       posicoes
       |> Enum.map(&validar(aparelho_id, &1, agora))

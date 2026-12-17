@@ -30,6 +30,11 @@ updates:
       timezone: America/Sao_Paulo
     rebase-strategy: auto
     open-pull-requests-limit: 5
+    ignore:
+      # Versão nova do formatador muda a formatação e derruba o PR do grupo
+      # inteiro. Fica em versão exata no package.json e sobe à mão, junto com
+      # o `bun run lint:fix`.
+      - dependency-name: "@biomejs/biome"
     groups:
       minor-and-patch:
         applies-to: version-updates
