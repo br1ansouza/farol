@@ -63,6 +63,26 @@ defmodule Farol.Percursos.SegmentacaoTest do
 
   defp segundos(instante), do: DateTime.diff(instante, @inicio, :millisecond) / 1000
 
+  describe "leituras coladas" do
+    # O aparelho lê no máximo a cada 3 s. Quem manda milhares de posições dentro
+    # do mesmo minuto não pode fazer a conta custar o quadrado do que mandou.
+    test "vinte mil posições em cinco minutos no mesmo lugar não travam a conta" do
+      leituras = for i <- 0..19_999, do: leitura(i * 0.015, rem(i, 7), velocidade: 0.0)
+
+      {micros, viagens} = :timer.tc(fn -> separar(leituras, 300) end)
+
+      assert viagens == []
+      assert micros < 2_000_000
+    end
+
+    test "não mudam a viagem: a mesma rota com uma leitura repetida a cada ponto dá o mesmo resultado" do
+      rota = de_carro(0, 0, 9_000) ++ parado(605, 840, 9_000)
+      eco = Enum.map(rota, &%{&1 | em: DateTime.add(&1.em, 200, :millisecond)})
+
+      assert separar(rota ++ eco, 1_300) == separar(rota, 1_300)
+    end
+  end
+
   describe "uma viagem" do
     test "termina quando o aparelho fica dez minutos no lugar, e a hora é a da chegada" do
       # 9 km em dez minutos, depois quatro minutos de GPS parado e mais nada.
