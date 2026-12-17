@@ -163,6 +163,22 @@ defmodule Farol.AcessoTest do
     end
   end
 
+  describe "mudanças no grupo" do
+    test "trancar e destrancar sem parar é recusado, só para aquele aparelho" do
+      %{aparelho: primeiro, chave: chave} = grupo_fixture()
+      %{aparelho: segundo} = entrar_fixture(chave)
+
+      for _ <- 1..5 do
+        assert :ok = Acesso.trancar(primeiro)
+        assert :ok = Acesso.destrancar(primeiro)
+      end
+
+      assert {:error, :muitas_tentativas} = Acesso.trancar(primeiro)
+      assert {:error, :muitas_tentativas} = Acesso.trocar_chave(primeiro)
+      assert :ok = Acesso.trancar(segundo)
+    end
+  end
+
   describe "remover_aparelho/2" do
     test "remove do próprio grupo e apaga o aparelho" do
       %{aparelho: primeiro, chave: chave} = grupo_fixture()
