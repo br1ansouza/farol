@@ -6,6 +6,15 @@
     <color name="widget_texto">#edeef0</color>
     <color name="widget_secundario">#b0b4ba</color>
     <color name="widget_apoio">#8b9099</color>
+    <color name="widget_fundo_transparente">#0018191b</color>
+
+    <color name="cena_longe">#25272a</color>
+    <color name="cena_meio">#3b3f45</color>
+    <color name="cena_chao">#5d636b</color>
+    <color name="cena_corpo2">#7d828b</color>
+    <color name="cena_corpo">#b0b4ba</color>
+    <color name="cena_tinta">#edeef0</color>
+    <color name="cena_luz">#edeef0</color>
 
     <style name="FarolWidget.Escolha" parent="@android:style/Theme.DeviceDefault.Dialog.NoActionBar">
         <item name="android:windowBackground">@drawable/widget_fundo</item>

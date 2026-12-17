@@ -70,6 +70,51 @@ data class CartaoDePercursos(
     val detalheDoUltimo: String?,
 )
 
+/** Como o widget de pessoa ou de percursos se arruma, pelo tamanho que o launcher deu. */
+enum class Formato {
+    /** Dois por dois: foto em cima, texto embaixo. */
+    QUADRADO,
+
+    /** Uma linha de altura: foto à esquerda e texto ao lado. */
+    FAIXA,
+
+    /** Largo e alto: lado a lado, com letra maior. */
+    LARGO,
+}
+
+/** A área do widget de pessoa onde a animação mora, quando sobra espaço para ela. */
+enum class Pista {
+    NENHUMA,
+
+    /** Uma vinheta entre a foto e a bateria: só o assunto da cena. */
+    MINI,
+
+    /** Um friso baixo e comprido: o chão e o que está sobre ele. */
+    BAIXA,
+
+    /** Com altura: a cena ganha céu, fundo e mais detalhe. */
+    ALTA,
+}
+
+data class Arranjo(val formato: Formato, val pista: Pista)
+
+/** A cena animada que ocupa a pista do widget de pessoa. */
+enum class Cena {
+    NENHUMA,
+
+    /** Só a paisagem, sem movimento: parada fora de lugar, pausada ou sem sinal. */
+    PARADA,
+
+    /** Parada em um lugar do grupo que é a casa de alguém. */
+    CASA,
+
+    /** Parada em qualquer outro lugar do grupo. */
+    LUGAR,
+
+    A_PE,
+    VEICULO,
+}
+
 data class Distribuicao(val colunas: List<List<Pessoa>>, val ocultas: Int)
 
 /**
@@ -125,7 +170,8 @@ object Quadro {
         }
         if (semSinal(leitura, agora)) {
             val visto = quando(leitura.vistoEm, agora, fuso)
-            val detalhe = if (leitura.lugar != null) "Visto em ${leitura.lugar} $visto" else "Visto $visto"
+            // A hora vem antes do lugar: onde o texto é cortado, o que some é o lugar.
+            val detalhe = if (leitura.lugar != null) "Visto $visto em ${leitura.lugar}" else "Visto $visto"
             return CartaoDaPessoa("Sem sinal", detalhe, null, null)
         }
 
@@ -196,6 +242,77 @@ object Quadro {
         )
     }
 
+    /**
+     * O formato e a pista da cena para um tamanho de widget. Baixo demais para
+     * empilhar foto e texto, vira faixa; largo e com altura sobrando, usa letra
+     * maior e a cena alta em vez de deixar um vazio. O texto vem primeiro: a pista
+     * só existe onde sobra lugar depois dele.
+     */
+    fun arranjo(larguraDp: Int, alturaDp: Int, escalaDaFonte: Float): Arranjo {
+        val largo = cabeOLadoDireito(larguraDp)
+        return when {
+            alturaDp < 2 * MARGEM_DP + ROSTO_DP + TEXTO_MINIMO_EMPILHADO_DP * escalaDaFonte ->
+                Arranjo(Formato.FAIXA, if (largo) Pista.BAIXA else Pista.NENHUMA)
+            largo -> Arranjo(Formato.LARGO, Pista.ALTA)
+            else -> {
+                // No quadrado só cabe uma vinheta, entre a foto e a bateria, e só se houver lugar entre as duas.
+                val sobra = larguraDp - 2 * MARGEM_DP - ROSTO_DP - BATERIA_DP * escalaDaFonte
+                Arranjo(Formato.QUADRADO, if (sobra >= PISTA_MINIMA_DP) Pista.MINI else Pista.NENHUMA)
+            }
+        }
+    }
+
+    /** Bateria e hora da última notícia só ficam ao lado do texto onde há largura. */
+    fun cabeOLadoDireito(larguraDp: Int): Boolean = larguraDp >= LARGURA_DE_DUAS_COLUNAS_DP
+
+    /** Na faixa, o nome é a primeira linha a sair quando a fonte do sistema é grande. */
+    fun cabeONomeNaFaixa(alturaDp: Int, escalaDaFonte: Float): Boolean =
+        alturaDp >= 2 * MARGEM_DP + TEXTO_MINIMO_EMPILHADO_DP * escalaDaFonte
+
+    /**
+     * A altura da cena para ela ocupar toda a largura do lado direito e encostar
+     * embaixo, sem sobra nem corte: a cena tem proporção fixa, e o lado direito é
+     * uma fração da largura do widget.
+     */
+    fun alturaDaCenaDp(larguraDp: Int, alturaDp: Int, pista: Pista): Int {
+        val (lado, proporcao) = when (pista) {
+            Pista.BAIXA -> (larguraDp - FIXO_DA_FAIXA_DP) * LADO_DA_FAIXA to PROPORCAO_DA_CENA_BAIXA
+            Pista.ALTA -> (larguraDp - MARGEM_DP) * LADO_DO_LARGO to PROPORCAO_DA_CENA_ALTA
+            Pista.MINI, Pista.NENHUMA -> return 0
+        }
+        return minOf(alturaDp, (lado * proporcao).toInt())
+    }
+
+    /**
+     * A cena do widget de pessoa. Só se mexe quando o que está escrito é atual:
+     * pausado, sem sinal e parado fora de um lugar do grupo ficam com a paisagem
+     * parada. Quem ainda não enviou posição não tem cena.
+     */
+    fun cena(pessoa: Pessoa, agora: Instant): Cena {
+        val leitura = pessoa.leitura ?: return Cena.NENHUMA
+        if (pessoa.pausado || semSinal(leitura, agora)) return Cena.PARADA
+        return when (leitura.movimento) {
+            Movimento.EM_VEICULO -> Cena.VEICULO
+            Movimento.ANDANDO -> Cena.A_PE
+            Movimento.PARADO -> when {
+                leitura.lugar == null -> Cena.PARADA
+                ehCasa(leitura.lugar) -> Cena.CASA
+                else -> Cena.LUGAR
+            }
+        }
+    }
+
+    /**
+     * Quem pediu ao Android para remover animações vê a cena parada. O launcher
+     * não faz isso sozinho com o desenho do widget; a escala vem das configurações.
+     */
+    fun cenaSeMexe(cena: Cena, escalaDasAnimacoes: Float): Boolean =
+        cena != Cena.NENHUMA && cena != Cena.PARADA && escalaDasAnimacoes > 0f
+
+    // O servidor só manda o nome do lugar: "Casa", "casa da Ana" e "Minha casa" ganham a casinha.
+    private fun ehCasa(lugar: String): Boolean =
+        lugar.trim().lowercase(BRASIL).split(Regex("\\s+")).any { it == "casa" || it == "lar" }
+
     /** O bloco do último percurso só entra onde sobra altura: cortar texto pela metade é pior que omitir. */
     fun cabeOUltimoPercurso(alturaDp: Int, escalaDaFonte: Float): Boolean =
         alturaDp >= 2 * MARGEM_DP + ROSTO_PEQUENO_DP + TEXTO_DOS_PERCURSOS_DP * escalaDaFonte
@@ -262,6 +379,20 @@ object Quadro {
     private const val MARGEM_DP = 12
     private const val ROSTO_DP = 40
     private const val ROSTO_PEQUENO_DP = 24
+
+    // Nome, situação em uma linha e "desde": o mínimo que o widget de pessoa mostra.
+    private const val TEXTO_MINIMO_EMPILHADO_DP = 58f
+
+    // Os pesos de widget_pessoa_faixa.xml e widget_pessoa_largo.xml, e o que neles tem largura fixa.
+    private const val FIXO_DA_FAIXA_DP = 64
+    private const val LADO_DA_FAIXA = 0.55f
+    private const val LADO_DO_LARGO = 0.54f
+
+    // Altura sobre largura dos desenhos cena_*_baixa.xml e cena_*_alta.xml.
+    private const val PROPORCAO_DA_CENA_BAIXA = 58f / 140f
+    private const val PROPORCAO_DA_CENA_ALTA = 89f / 106f
+    private const val BATERIA_DP = 52f
+    private const val PISTA_MINIMA_DP = 40f
     private const val ESPACO_DA_LINHA_DP = 8f
     private const val TEXTO_DA_LINHA_DP = 34f
     private const val TEXTO_DO_AVISO_DP = 18f

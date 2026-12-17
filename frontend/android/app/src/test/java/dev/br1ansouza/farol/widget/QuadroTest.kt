@@ -76,7 +76,7 @@ class QuadroTest {
     @Test
     fun `mais de tres horas sem noticia vira sem sinal, sem bateria velha`() {
         val cartao = Quadro.cartaoDaPessoa(pessoa(leitura = leitura(vistoEm = em(16, 11, 2))), agora, fuso)
-        assertEquals(CartaoDaPessoa("Sem sinal", "Visto em Casa às 11:02", null, null), cartao)
+        assertEquals(CartaoDaPessoa("Sem sinal", "Visto às 11:02 em Casa", null, null), cartao)
     }
 
     @Test
@@ -266,5 +266,97 @@ class QuadroTest {
         assertFalse(Quadro.cabeAHoraDaLeitura(160, 1.3f))
         assertTrue(Quadro.cabeOUltimoPercurso(160, 1f))
         assertFalse(Quadro.cabeOUltimoPercurso(160, 1.3f))
+    }
+
+    @Test
+    fun `dois por dois fica empilhado, com uma vinheta entre a foto e a bateria`() {
+        // Medida do Pixel Launcher.
+        assertEquals(Arranjo(Formato.QUADRADO, Pista.MINI), Quadro.arranjo(179, 210, 1f))
+    }
+
+    @Test
+    fun `dois por dois estreito ou com fonte grande fica sem pista`() {
+        assertEquals(Arranjo(Formato.QUADRADO, Pista.NENHUMA), Quadro.arranjo(150, 210, 1f))
+        assertEquals(Arranjo(Formato.QUADRADO, Pista.NENHUMA), Quadro.arranjo(179, 210, 1.5f))
+    }
+
+    @Test
+    fun `quatro por dois fica lado a lado, com a pista alta`() {
+        assertEquals(Arranjo(Formato.LARGO, Pista.ALTA), Quadro.arranjo(380, 210, 1f))
+        assertEquals(Arranjo(Formato.LARGO, Pista.ALTA), Quadro.arranjo(280, 210, 1.3f))
+    }
+
+    @Test
+    fun `uma linha de altura vira faixa, com a pista baixa se for larga`() {
+        assertEquals(Arranjo(Formato.FAIXA, Pista.BAIXA), Quadro.arranjo(380, 97, 1f))
+        assertEquals(Arranjo(Formato.FAIXA, Pista.BAIXA), Quadro.arranjo(280, 97, 1f))
+        // Tela deitada.
+        assertEquals(Arranjo(Formato.FAIXA, Pista.BAIXA), Quadro.arranjo(380, 108, 1f))
+    }
+
+    @Test
+    fun `faixa estreita nao tem pista`() {
+        assertEquals(Arranjo(Formato.FAIXA, Pista.NENHUMA), Quadro.arranjo(179, 97, 1f))
+    }
+
+    @Test
+    fun `fonte grande em celula baixa tambem vira faixa`() {
+        assertEquals(Formato.QUADRADO, Quadro.arranjo(160, 140, 1f).formato)
+        assertEquals(Formato.FAIXA, Quadro.arranjo(160, 140, 1.5f).formato)
+    }
+
+    @Test
+    fun `o nome sai da faixa com fonte grande`() {
+        assertTrue(Quadro.cabeONomeNaFaixa(97, 1f))
+        assertFalse(Quadro.cabeONomeNaFaixa(97, 1.3f))
+    }
+
+    @Test
+    fun `a cena ocupa a largura do lado direito e nunca passa da altura do widget`() {
+        // 4x1: (380 - 64) * 0,55 de largura, na proporção do friso.
+        assertEquals(72, Quadro.alturaDaCenaDp(380, 97, Pista.BAIXA))
+        // 4x2: (380 - 12) * 0,54 de largura, na proporção da cena alta.
+        assertEquals(166, Quadro.alturaDaCenaDp(380, 210, Pista.ALTA))
+        assertEquals(120, Quadro.alturaDaCenaDp(380, 120, Pista.ALTA))
+        assertEquals(0, Quadro.alturaDaCenaDp(179, 210, Pista.MINI))
+    }
+
+    @Test
+    fun `cada situacao atual tem a sua cena`() {
+        assertEquals(Cena.VEICULO, Quadro.cena(pessoa(leitura = leitura(Movimento.EM_VEICULO, lugar = null)), agora))
+        assertEquals(Cena.A_PE, Quadro.cena(pessoa(leitura = leitura(Movimento.ANDANDO)), agora))
+        assertEquals(Cena.CASA, Quadro.cena(pessoa(), agora))
+        assertEquals(Cena.LUGAR, Quadro.cena(pessoa(leitura = leitura(lugar = "Trabalho")), agora))
+    }
+
+    @Test
+    fun `a casinha vale para qualquer lugar chamado de casa`() {
+        for (nome in listOf("casa", "Casa da Ana", " Minha CASA ", "Lar")) {
+            assertEquals(nome, Cena.CASA, Quadro.cena(pessoa(leitura = leitura(lugar = nome)), agora))
+        }
+        for (nome in listOf("Casamento", "Escola", "Trabalho")) {
+            assertEquals(nome, Cena.LUGAR, Quadro.cena(pessoa(leitura = leitura(lugar = nome)), agora))
+        }
+    }
+
+    @Test
+    fun `parado fora de lugar, pausado e sem sinal ficam com a paisagem parada`() {
+        assertEquals(Cena.PARADA, Quadro.cena(pessoa(leitura = leitura(lugar = null)), agora))
+        assertEquals(Cena.PARADA, Quadro.cena(pessoa(pausado = true), agora))
+        assertEquals(Cena.PARADA, Quadro.cena(pessoa(leitura = leitura(Movimento.EM_VEICULO, vistoEm = em(16, 11, 2))), agora))
+    }
+
+    @Test
+    fun `quem ainda nao enviou posicao nao tem cena`() {
+        assertEquals(Cena.NENHUMA, Quadro.cena(pessoa(leitura = null), agora))
+    }
+
+    @Test
+    fun `a cena so se mexe se tiver movimento e se o sistema nao removeu as animacoes`() {
+        assertTrue(Quadro.cenaSeMexe(Cena.CASA, 1f))
+        assertTrue(Quadro.cenaSeMexe(Cena.VEICULO, 0.5f))
+        assertFalse(Quadro.cenaSeMexe(Cena.VEICULO, 0f))
+        assertFalse(Quadro.cenaSeMexe(Cena.PARADA, 1f))
+        assertFalse(Quadro.cenaSeMexe(Cena.NENHUMA, 1f))
     }
 }
