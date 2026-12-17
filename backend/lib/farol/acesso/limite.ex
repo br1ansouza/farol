@@ -27,26 +27,6 @@ defmodule Farol.Acesso.Limite do
       maximo
   end
 
-  @doc "Conta uma ocorrência sem decidir nada. Usado para falhas que só bloqueiam em conjunto."
-  @spec registrar(term(), pos_integer()) :: :ok
-  def registrar(chave, janela_s) do
-    janela = div(System.os_time(:second), janela_s)
-    expira = (janela + 1) * janela_s
-    :ets.update_counter(@tabela, {chave, janela}, {2, 1}, {{chave, janela}, 0, expira})
-    :ok
-  end
-
-  @doc "Diz se as ocorrências registradas na janela atual já chegaram ao máximo, sem contar mais uma."
-  @spec bloqueado?(term(), pos_integer(), pos_integer()) :: boolean()
-  def bloqueado?(chave, maximo, janela_s) do
-    janela = div(System.os_time(:second), janela_s)
-
-    case :ets.lookup(@tabela, {chave, janela}) do
-      [{_, contagem, _}] -> contagem >= maximo
-      [] -> false
-    end
-  end
-
   @doc "Verdadeiro só na primeira vez que o identificador aparece dentro da validade dele."
   @spec primeira_vez?(term(), pos_integer()) :: boolean()
   def primeira_vez?(identificador, validade_s) do

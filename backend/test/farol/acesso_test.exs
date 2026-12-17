@@ -72,6 +72,19 @@ defmodule Farol.AcessoTest do
   end
 
   describe "entrar/3" do
+    # A chave tem 256 bits: errar não aproxima ninguém dela. Um bloqueio somado de
+    # todas as origens só dava a um estranho o botão de fechar a entrada de todos.
+    test "chaves erradas vindas de muitos endereços não fecham a entrada de quem tem a certa" do
+      %{chave: chave} = grupo_fixture()
+      errada = String.duplicate("A", 43)
+
+      for a <- 1..30, _ <- 1..10 do
+        assert {:error, :recusado} = Acesso.entrar(errada, aparelho_novo(), {172, 16, 9, a})
+      end
+
+      assert {:ok, _} = Acesso.entrar(chave, aparelho_novo(), {172, 16, 10, 1})
+    end
+
     test "entra com a chave e todos ficam sabendo" do
       %{aparelho: primeiro, chave: chave} = grupo_fixture()
 
@@ -132,16 +145,6 @@ defmodule Farol.AcessoTest do
           do: Acesso.entrar("errada", aparelho_novo(), {10, 0, div(n, 250), rem(n, 250)})
 
       assert {:ok, _} = Acesso.entrar(chave, aparelho_novo(), ip())
-    end
-
-    test "muitas chaves bem formadas e erradas travam a entrada de todo mundo por um tempo" do
-      %{chave: chave} = grupo_fixture()
-      adivinhada = String.duplicate("a", 43)
-
-      for n <- 1..200,
-          do: Acesso.entrar(adivinhada, aparelho_novo(), {10, 1, div(n, 250), rem(n, 250)})
-
-      assert {:error, :muitas_tentativas} = Acesso.entrar(chave, aparelho_novo(), ip())
     end
 
     test "endereços do mesmo prefixo ipv6 contam juntos" do
