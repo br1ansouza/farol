@@ -6,14 +6,22 @@ DURA = {"parada": 1, "casa": 12000, "lugar": 12000, "carro": 24000, "andando": 2
 RES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "frontend", "android", "app", "src", "main", "res")
 NOMES = {"parada": "sem movimento, só a paisagem", "carro": "em veículo", "casa": "em casa", "lugar": "em um lugar do grupo", "andando": "a pé"}
 os.makedirs(f"{RES}/drawable-night", exist_ok=True)
+os.makedirs(f"{RES}/animator", exist_ok=True)
+for antigo in os.listdir(f"{RES}/animator"):
+    if antigo.startswith("cena_"): os.remove(f"{RES}/animator/{antigo}")
+
+def gravar(caminho, cena, comentario):
+    open(caminho, "w").write(cena.avd(comentario))
+    for arquivo, xml in cena.animadores.items(): open(f"{RES}/animator/{arquivo}.xml", "w").write(xml)
+
 for nome, fn in CENAS.items():
     base = f"Gerado por scripts/cenas-do-widget (edite lá). Cena do widget de pessoa, {NOMES[nome]}"
     variantes = ("baixa", "alta") if nome == "parada" else ("mini", "baixa", "alta")
     if "mini" in variantes:
-        open(f"{RES}/drawable/cena_{nome}_mini.xml", "w").write(fn("claro", "mini").limitar(DURA[nome]).avd(f"{base}: vinheta para o widget de 2x2."))
-    open(f"{RES}/drawable/cena_{nome}_baixa.xml", "w").write(fn("claro", "baixa").limitar(DURA[nome]).avd(f"{base}: friso para o widget de uma linha de altura."))
-    open(f"{RES}/drawable/cena_{nome}_alta.xml", "w").write(fn("claro", "alta").limitar(DURA[nome]).avd(f"{base}: versão com céu de dia, para o widget alto."))
-    open(f"{RES}/drawable-night/cena_{nome}_alta.xml", "w").write(fn("escuro", "alta").limitar(DURA[nome]).avd(f"{base}: versão com céu de noite, para o widget alto."))
+        gravar(f"{RES}/drawable/cena_{nome}_mini.xml", fn("claro", "mini").limitar(DURA[nome]), f"{base}: vinheta para o widget de 2x2.")
+    gravar(f"{RES}/drawable/cena_{nome}_baixa.xml", fn("claro", "baixa").limitar(DURA[nome]), f"{base}: friso para o widget de uma linha de altura.")
+    gravar(f"{RES}/drawable/cena_{nome}_alta.xml", fn("claro", "alta").limitar(DURA[nome]), f"{base}: versão com céu de dia, para o widget alto.")
+    gravar(f"{RES}/drawable-night/cena_{nome}_alta.xml", fn("escuro", "alta").limitar(DURA[nome]), f"{base}: versão com céu de noite, para o widget alto.")
     if nome == "parada": continue
     for v in variantes:
         open(f"{RES}/layout/widget_cena_{nome}_{v}.xml", "w").write(f'''<?xml version="1.0" encoding="utf-8"?>

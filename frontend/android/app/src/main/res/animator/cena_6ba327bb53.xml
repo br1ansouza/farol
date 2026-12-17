@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<objectAnimator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="900"
+    android:interpolator="@android:anim/linear_interpolator"
+    android:repeatCount="25"
+    android:startOffset="300">
+    <propertyValuesHolder android:propertyName="fillAlpha" android:valueType="floatType">
+        <keyframe android:fraction="0" android:value="0" />
+        <keyframe android:fraction="0.25" android:value="0.9" />
+        <keyframe android:fraction="1" android:value="0" />
+    </propertyValuesHolder>
+</objectAnimator>

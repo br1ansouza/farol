@@ -320,291 +320,51 @@
         </vector>
     </aapt:attr>
 
-    <target android:name="grupo1">
-        <aapt:attr name="android:animation">
-            <objectAnimator
-                android:duration="24000"
-                android:interpolator="@android:anim/linear_interpolator"
-                android:repeatCount="0"
-                android:propertyName="translateX"
-                android:valueFrom="0"
-                android:valueTo="-67.2"
-                android:valueType="floatType" />
-        </aapt:attr>
-    </target>
+    <target
+        android:name="grupo1"
+        android:animation="@animator/cena_071d569fb6" />
 
-    <target android:name="grupo2">
-        <aapt:attr name="android:animation">
-            <objectAnimator
-                android:duration="22000"
-                android:interpolator="@android:anim/linear_interpolator"
-                android:repeatCount="0"
-                android:propertyName="translateX"
-                android:valueFrom="0"
-                android:valueTo="-168"
-                android:valueType="floatType" />
-        </aapt:attr>
-    </target>
+    <target
+        android:name="grupo2"
+        android:animation="@animator/cena_c227c8b58a" />
 
-    <target android:name="grupo3">
-        <aapt:attr name="android:animation">
-            <objectAnimator
-                android:duration="9000"
-                android:interpolator="@android:anim/linear_interpolator"
-                android:repeatCount="2"
-                android:propertyName="translateX"
-                android:valueFrom="0"
-                android:valueTo="-168"
-                android:valueType="floatType" />
-        </aapt:attr>
-    </target>
+    <target
+        android:name="grupo3"
+        android:animation="@animator/cena_727c669ecf" />
 
-    <target android:name="grupo4">
-        <aapt:attr name="android:animation">
-            <objectAnimator
-                android:duration="490"
-                android:interpolator="@android:anim/linear_interpolator"
-                android:repeatCount="48">
-                <propertyValuesHolder android:propertyName="translateY" android:valueType="floatType">
-                    <keyframe android:fraction="0" android:value="0.2" />
-                    <keyframe android:fraction="0.25" android:value="-0.9" />
-                    <keyframe android:fraction="0.5" android:value="0.2" />
-                    <keyframe android:fraction="0.75" android:value="0.9" />
-                    <keyframe android:fraction="1" android:value="0.2" />
-                </propertyValuesHolder>
-            </objectAnimator>
-        </aapt:attr>
-    </target>
+    <target
+        android:name="grupo4"
+        android:animation="@animator/cena_d382fe9080" />
 
-    <target android:name="grupo5">
-        <aapt:attr name="android:animation">
-            <objectAnimator
-                android:duration="980"
-                android:interpolator="@android:anim/linear_interpolator"
-                android:repeatCount="23">
-                <propertyValuesHolder android:propertyName="rotation" android:valueType="floatType">
-                    <keyframe android:fraction="0" android:value="-22" />
-                    <keyframe android:fraction="0.0625" android:value="-20.3253" />
-                    <keyframe android:fraction="0.125" android:value="-15.5563" />
-                    <keyframe android:fraction="0.1875" android:value="-8.41904" />
-                    <keyframe android:fraction="0.25" android:value="-4.04133e-15" />
-                    <keyframe android:fraction="0.3125" android:value="8.41904" />
-                    <keyframe android:fraction="0.375" android:value="15.5563" />
-                    <keyframe android:fraction="0.4375" android:value="20.3253" />
-                    <keyframe android:fraction="0.5" android:value="22" />
-                    <keyframe android:fraction="0.5625" android:value="20.3253" />
-                    <keyframe android:fraction="0.625" android:value="15.5563" />
-                    <keyframe android:fraction="0.6875" android:value="8.41904" />
-                    <keyframe android:fraction="0.75" android:value="1.34711e-15" />
-                    <keyframe android:fraction="0.8125" android:value="-8.41904" />
-                    <keyframe android:fraction="0.875" android:value="-15.5563" />
-                    <keyframe android:fraction="0.9375" android:value="-20.3253" />
-                    <keyframe android:fraction="1" android:value="-22" />
-                </propertyValuesHolder>
-            </objectAnimator>
-        </aapt:attr>
-    </target>
+    <target
+        android:name="grupo5"
+        android:animation="@animator/cena_62b69d3697" />
 
-    <target android:name="grupo6">
-        <aapt:attr name="android:animation">
-            <objectAnimator
-                android:duration="980"
-                android:interpolator="@android:anim/linear_interpolator"
-                android:repeatCount="23">
-                <propertyValuesHolder android:propertyName="rotation" android:valueType="floatType">
-                    <keyframe android:fraction="0" android:value="-16" />
-                    <keyframe android:fraction="0.0625" android:value="-17.4645" />
-                    <keyframe android:fraction="0.125" android:value="-21" />
-                    <keyframe android:fraction="0.1875" android:value="-24.5355" />
-                    <keyframe android:fraction="0.25" android:value="-26" />
-                    <keyframe android:fraction="0.3125" android:value="-24.5355" />
-                    <keyframe android:fraction="0.375" android:value="-21" />
-                    <keyframe android:fraction="0.4375" android:value="-17.4645" />
-                    <keyframe android:fraction="0.5" android:value="-16" />
-                    <keyframe android:fraction="0.5625" android:value="-17.4645" />
-                    <keyframe android:fraction="0.625" android:value="-21" />
-                    <keyframe android:fraction="0.6875" android:value="-24.5355" />
-                    <keyframe android:fraction="0.75" android:value="-26" />
-                    <keyframe android:fraction="0.8125" android:value="-24.5355" />
-                    <keyframe android:fraction="0.875" android:value="-21" />
-                    <keyframe android:fraction="0.9375" android:value="-17.4645" />
-                    <keyframe android:fraction="1" android:value="-16" />
-                </propertyValuesHolder>
-            </objectAnimator>
-        </aapt:attr>
-    </target>
+    <target
+        android:name="grupo6"
+        android:animation="@animator/cena_a79019a18a" />
 
-    <target android:name="grupo7">
-        <aapt:attr name="android:animation">
-            <objectAnimator
-                android:duration="980"
-                android:interpolator="@android:anim/linear_interpolator"
-                android:repeatCount="23">
-                <propertyValuesHolder android:propertyName="rotation" android:valueType="floatType">
-                    <keyframe android:fraction="0" android:value="26" />
-                    <keyframe android:fraction="0.0625" android:value="24.0209" />
-                    <keyframe android:fraction="0.125" android:value="18.3848" />
-                    <keyframe android:fraction="0.1875" android:value="9.94977" />
-                    <keyframe android:fraction="0.25" android:value="4.77612e-15" />
-                    <keyframe android:fraction="0.3125" android:value="-9.94977" />
-                    <keyframe android:fraction="0.375" android:value="-18.3848" />
-                    <keyframe android:fraction="0.4375" android:value="-24.0209" />
-                    <keyframe android:fraction="0.5" android:value="-26" />
-                    <keyframe android:fraction="0.5625" android:value="-24.0209" />
-                    <keyframe android:fraction="0.625" android:value="-18.3848" />
-                    <keyframe android:fraction="0.6875" android:value="-9.94977" />
-                    <keyframe android:fraction="0.75" android:value="-1.59204e-15" />
-                    <keyframe android:fraction="0.8125" android:value="9.94977" />
-                    <keyframe android:fraction="0.875" android:value="18.3848" />
-                    <keyframe android:fraction="0.9375" android:value="24.0209" />
-                    <keyframe android:fraction="1" android:value="26" />
-                </propertyValuesHolder>
-            </objectAnimator>
-        </aapt:attr>
-    </target>
+    <target
+        android:name="grupo7"
+        android:animation="@animator/cena_07b5414c20" />
 
-    <target android:name="grupo8">
-        <aapt:attr name="android:animation">
-            <objectAnimator
-                android:duration="980"
-                android:interpolator="@android:anim/linear_interpolator"
-                android:repeatCount="23">
-                <propertyValuesHolder android:propertyName="rotation" android:valueType="floatType">
-                    <keyframe android:fraction="0" android:value="4" />
-                    <keyframe android:fraction="0.0625" android:value="17.5512" />
-                    <keyframe android:fraction="0.125" android:value="36.0098" />
-                    <keyframe android:fraction="0.1875" android:value="50.5441" />
-                    <keyframe android:fraction="0.25" android:value="56" />
-                    <keyframe android:fraction="0.3125" android:value="50.5441" />
-                    <keyframe android:fraction="0.375" android:value="36.0098" />
-                    <keyframe android:fraction="0.4375" android:value="17.5512" />
-                    <keyframe android:fraction="0.5" android:value="4" />
-                    <keyframe android:fraction="0.5625" android:value="7.06147" />
-                    <keyframe android:fraction="0.625" android:value="9.65685" />
-                    <keyframe android:fraction="0.6875" android:value="11.391" />
-                    <keyframe android:fraction="0.75" android:value="12" />
-                    <keyframe android:fraction="0.8125" android:value="11.391" />
-                    <keyframe android:fraction="0.875" android:value="9.65685" />
-                    <keyframe android:fraction="0.9375" android:value="7.06147" />
-                    <keyframe android:fraction="1" android:value="4" />
-                </propertyValuesHolder>
-            </objectAnimator>
-        </aapt:attr>
-    </target>
+    <target
+        android:name="grupo8"
+        android:animation="@animator/cena_7a14ca97c4" />
 
-    <target android:name="grupo9">
-        <aapt:attr name="android:animation">
-            <objectAnimator
-                android:duration="980"
-                android:interpolator="@android:anim/linear_interpolator"
-                android:repeatCount="23">
-                <propertyValuesHolder android:propertyName="rotation" android:valueType="floatType">
-                    <keyframe android:fraction="0" android:value="-26" />
-                    <keyframe android:fraction="0.0625" android:value="-24.0209" />
-                    <keyframe android:fraction="0.125" android:value="-18.3848" />
-                    <keyframe android:fraction="0.1875" android:value="-9.94977" />
-                    <keyframe android:fraction="0.25" android:value="-1.59204e-15" />
-                    <keyframe android:fraction="0.3125" android:value="9.94977" />
-                    <keyframe android:fraction="0.375" android:value="18.3848" />
-                    <keyframe android:fraction="0.4375" android:value="24.0209" />
-                    <keyframe android:fraction="0.5" android:value="26" />
-                    <keyframe android:fraction="0.5625" android:value="24.0209" />
-                    <keyframe android:fraction="0.625" android:value="18.3848" />
-                    <keyframe android:fraction="0.6875" android:value="9.94977" />
-                    <keyframe android:fraction="0.75" android:value="4.77612e-15" />
-                    <keyframe android:fraction="0.8125" android:value="-9.94977" />
-                    <keyframe android:fraction="0.875" android:value="-18.3848" />
-                    <keyframe android:fraction="0.9375" android:value="-24.0209" />
-                    <keyframe android:fraction="1" android:value="-26" />
-                </propertyValuesHolder>
-            </objectAnimator>
-        </aapt:attr>
-    </target>
+    <target
+        android:name="grupo9"
+        android:animation="@animator/cena_f1e1433013" />
 
-    <target android:name="grupo10">
-        <aapt:attr name="android:animation">
-            <objectAnimator
-                android:duration="980"
-                android:interpolator="@android:anim/linear_interpolator"
-                android:repeatCount="23">
-                <propertyValuesHolder android:propertyName="rotation" android:valueType="floatType">
-                    <keyframe android:fraction="0" android:value="4" />
-                    <keyframe android:fraction="0.0625" android:value="7.06147" />
-                    <keyframe android:fraction="0.125" android:value="9.65685" />
-                    <keyframe android:fraction="0.1875" android:value="11.391" />
-                    <keyframe android:fraction="0.25" android:value="12" />
-                    <keyframe android:fraction="0.3125" android:value="11.391" />
-                    <keyframe android:fraction="0.375" android:value="9.65685" />
-                    <keyframe android:fraction="0.4375" android:value="7.06147" />
-                    <keyframe android:fraction="0.5" android:value="4" />
-                    <keyframe android:fraction="0.5625" android:value="17.5512" />
-                    <keyframe android:fraction="0.625" android:value="36.0098" />
-                    <keyframe android:fraction="0.6875" android:value="50.5441" />
-                    <keyframe android:fraction="0.75" android:value="56" />
-                    <keyframe android:fraction="0.8125" android:value="50.5441" />
-                    <keyframe android:fraction="0.875" android:value="36.0098" />
-                    <keyframe android:fraction="0.9375" android:value="17.5512" />
-                    <keyframe android:fraction="1" android:value="4" />
-                </propertyValuesHolder>
-            </objectAnimator>
-        </aapt:attr>
-    </target>
+    <target
+        android:name="grupo10"
+        android:animation="@animator/cena_5e1f37e29e" />
 
-    <target android:name="grupo11">
-        <aapt:attr name="android:animation">
-            <objectAnimator
-                android:duration="980"
-                android:interpolator="@android:anim/linear_interpolator"
-                android:repeatCount="23">
-                <propertyValuesHolder android:propertyName="rotation" android:valueType="floatType">
-                    <keyframe android:fraction="0" android:value="22" />
-                    <keyframe android:fraction="0.0625" android:value="20.3253" />
-                    <keyframe android:fraction="0.125" android:value="15.5563" />
-                    <keyframe android:fraction="0.1875" android:value="8.41904" />
-                    <keyframe android:fraction="0.25" android:value="1.34711e-15" />
-                    <keyframe android:fraction="0.3125" android:value="-8.41904" />
-                    <keyframe android:fraction="0.375" android:value="-15.5563" />
-                    <keyframe android:fraction="0.4375" android:value="-20.3253" />
-                    <keyframe android:fraction="0.5" android:value="-22" />
-                    <keyframe android:fraction="0.5625" android:value="-20.3253" />
-                    <keyframe android:fraction="0.625" android:value="-15.5563" />
-                    <keyframe android:fraction="0.6875" android:value="-8.41904" />
-                    <keyframe android:fraction="0.75" android:value="-4.04133e-15" />
-                    <keyframe android:fraction="0.8125" android:value="8.41904" />
-                    <keyframe android:fraction="0.875" android:value="15.5563" />
-                    <keyframe android:fraction="0.9375" android:value="20.3253" />
-                    <keyframe android:fraction="1" android:value="22" />
-                </propertyValuesHolder>
-            </objectAnimator>
-        </aapt:attr>
-    </target>
+    <target
+        android:name="grupo11"
+        android:animation="@animator/cena_d60d66c399" />
 
-    <target android:name="grupo12">
-        <aapt:attr name="android:animation">
-            <objectAnimator
-                android:duration="980"
-                android:interpolator="@android:anim/linear_interpolator"
-                android:repeatCount="23">
-                <propertyValuesHolder android:propertyName="rotation" android:valueType="floatType">
-                    <keyframe android:fraction="0" android:value="-16" />
-                    <keyframe android:fraction="0.0625" android:value="-17.4645" />
-                    <keyframe android:fraction="0.125" android:value="-21" />
-                    <keyframe android:fraction="0.1875" android:value="-24.5355" />
-                    <keyframe android:fraction="0.25" android:value="-26" />
-                    <keyframe android:fraction="0.3125" android:value="-24.5355" />
-                    <keyframe android:fraction="0.375" android:value="-21" />
-                    <keyframe android:fraction="0.4375" android:value="-17.4645" />
-                    <keyframe android:fraction="0.5" android:value="-16" />
-                    <keyframe android:fraction="0.5625" android:value="-17.4645" />
-                    <keyframe android:fraction="0.625" android:value="-21" />
-                    <keyframe android:fraction="0.6875" android:value="-24.5355" />
-                    <keyframe android:fraction="0.75" android:value="-26" />
-                    <keyframe android:fraction="0.8125" android:value="-24.5355" />
-                    <keyframe android:fraction="0.875" android:value="-21" />
-                    <keyframe android:fraction="0.9375" android:value="-17.4645" />
-                    <keyframe android:fraction="1" android:value="-16" />
-                </propertyValuesHolder>
-            </objectAnimator>
-        </aapt:attr>
-    </target>
+    <target
+        android:name="grupo12"
+        android:animation="@animator/cena_a79019a18a" />
 </animated-vector>

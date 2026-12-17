@@ -120,220 +120,39 @@
         </vector>
     </aapt:attr>
 
-    <target android:name="grupo1">
-        <aapt:attr name="android:animation">
-            <objectAnimator
-                android:duration="3800"
-                android:interpolator="@android:anim/accelerate_decelerate_interpolator"
-                android:repeatCount="3"
-                android:repeatMode="reverse"
-                android:propertyName="rotation"
-                android:valueFrom="-1.6"
-                android:valueTo="1.6"
-                android:valueType="floatType" />
-        </aapt:attr>
-    </target>
+    <target
+        android:name="grupo1"
+        android:animation="@animator/cena_f03cd8e674" />
 
-    <target android:name="grupo2">
-        <aapt:attr name="android:animation">
-            <set>
-                <objectAnimator
-                    android:duration="4200"
-                    android:interpolator="@android:anim/decelerate_interpolator"
-                    android:repeatCount="2"
-                    android:propertyName="translateY"
-                    android:valueFrom="-33.5"
-                    android:valueTo="-49"
-                    android:valueType="floatType" />
-                <objectAnimator
-                    android:duration="4200"
-                    android:interpolator="@android:anim/linear_interpolator"
-                    android:repeatCount="2"
-                    android:propertyName="translateX"
-                    android:valueFrom="9.6"
-                    android:valueTo="15.5"
-                    android:valueType="floatType" />
-                <objectAnimator
-                    android:duration="4200"
-                    android:interpolator="@android:anim/linear_interpolator"
-                    android:repeatCount="2"
-                    android:propertyName="scaleX"
-                    android:valueFrom="0.6"
-                    android:valueTo="1.7"
-                    android:valueType="floatType" />
-                <objectAnimator
-                    android:duration="4200"
-                    android:interpolator="@android:anim/linear_interpolator"
-                    android:repeatCount="2"
-                    android:propertyName="scaleY"
-                    android:valueFrom="0.6"
-                    android:valueTo="1.7"
-                    android:valueType="floatType" />
-            </set>
-        </aapt:attr>
-    </target>
+    <target
+        android:name="grupo2"
+        android:animation="@animator/cena_df7feebe10" />
 
-    <target android:name="forma3">
-        <aapt:attr name="android:animation">
-            <objectAnimator
-                android:duration="4200"
-                android:interpolator="@android:anim/linear_interpolator"
-                android:repeatCount="2">
-                <propertyValuesHolder android:propertyName="fillAlpha" android:valueType="floatType">
-                    <keyframe android:fraction="0" android:value="0" />
-                    <keyframe android:fraction="0.18" android:value="0.9" />
-                    <keyframe android:fraction="0.7" android:value="0.5" />
-                    <keyframe android:fraction="1" android:value="0" />
-                </propertyValuesHolder>
-            </objectAnimator>
-        </aapt:attr>
-    </target>
+    <target
+        android:name="forma3"
+        android:animation="@animator/cena_18e856b340" />
 
-    <target android:name="grupo4">
-        <aapt:attr name="android:animation">
-            <set>
-                <objectAnimator
-                    android:duration="4200"
-                    android:interpolator="@android:anim/decelerate_interpolator"
-                    android:repeatCount="2"
-                    android:startOffset="1400"
-                    android:propertyName="translateY"
-                    android:valueFrom="-33.5"
-                    android:valueTo="-49"
-                    android:valueType="floatType" />
-                <objectAnimator
-                    android:duration="4200"
-                    android:interpolator="@android:anim/linear_interpolator"
-                    android:repeatCount="2"
-                    android:startOffset="1400"
-                    android:propertyName="translateX"
-                    android:valueFrom="9.6"
-                    android:valueTo="15.5"
-                    android:valueType="floatType" />
-                <objectAnimator
-                    android:duration="4200"
-                    android:interpolator="@android:anim/linear_interpolator"
-                    android:repeatCount="2"
-                    android:startOffset="1400"
-                    android:propertyName="scaleX"
-                    android:valueFrom="0.6"
-                    android:valueTo="1.7"
-                    android:valueType="floatType" />
-                <objectAnimator
-                    android:duration="4200"
-                    android:interpolator="@android:anim/linear_interpolator"
-                    android:repeatCount="2"
-                    android:startOffset="1400"
-                    android:propertyName="scaleY"
-                    android:valueFrom="0.6"
-                    android:valueTo="1.7"
-                    android:valueType="floatType" />
-            </set>
-        </aapt:attr>
-    </target>
+    <target
+        android:name="grupo4"
+        android:animation="@animator/cena_fcb84d187a" />
 
-    <target android:name="forma5">
-        <aapt:attr name="android:animation">
-            <objectAnimator
-                android:duration="4200"
-                android:interpolator="@android:anim/linear_interpolator"
-                android:repeatCount="2"
-                android:startOffset="1400">
-                <propertyValuesHolder android:propertyName="fillAlpha" android:valueType="floatType">
-                    <keyframe android:fraction="0" android:value="0" />
-                    <keyframe android:fraction="0.18" android:value="0.9" />
-                    <keyframe android:fraction="0.7" android:value="0.5" />
-                    <keyframe android:fraction="1" android:value="0" />
-                </propertyValuesHolder>
-            </objectAnimator>
-        </aapt:attr>
-    </target>
+    <target
+        android:name="forma5"
+        android:animation="@animator/cena_61235ce2b4" />
 
-    <target android:name="grupo6">
-        <aapt:attr name="android:animation">
-            <set>
-                <objectAnimator
-                    android:duration="4200"
-                    android:interpolator="@android:anim/decelerate_interpolator"
-                    android:repeatCount="1"
-                    android:startOffset="2800"
-                    android:propertyName="translateY"
-                    android:valueFrom="-33.5"
-                    android:valueTo="-49"
-                    android:valueType="floatType" />
-                <objectAnimator
-                    android:duration="4200"
-                    android:interpolator="@android:anim/linear_interpolator"
-                    android:repeatCount="1"
-                    android:startOffset="2800"
-                    android:propertyName="translateX"
-                    android:valueFrom="9.6"
-                    android:valueTo="15.5"
-                    android:valueType="floatType" />
-                <objectAnimator
-                    android:duration="4200"
-                    android:interpolator="@android:anim/linear_interpolator"
-                    android:repeatCount="1"
-                    android:startOffset="2800"
-                    android:propertyName="scaleX"
-                    android:valueFrom="0.6"
-                    android:valueTo="1.7"
-                    android:valueType="floatType" />
-                <objectAnimator
-                    android:duration="4200"
-                    android:interpolator="@android:anim/linear_interpolator"
-                    android:repeatCount="1"
-                    android:startOffset="2800"
-                    android:propertyName="scaleY"
-                    android:valueFrom="0.6"
-                    android:valueTo="1.7"
-                    android:valueType="floatType" />
-            </set>
-        </aapt:attr>
-    </target>
+    <target
+        android:name="grupo6"
+        android:animation="@animator/cena_a354fc3e37" />
 
-    <target android:name="forma7">
-        <aapt:attr name="android:animation">
-            <objectAnimator
-                android:duration="4200"
-                android:interpolator="@android:anim/linear_interpolator"
-                android:repeatCount="1"
-                android:startOffset="2800">
-                <propertyValuesHolder android:propertyName="fillAlpha" android:valueType="floatType">
-                    <keyframe android:fraction="0" android:value="0" />
-                    <keyframe android:fraction="0.18" android:value="0.9" />
-                    <keyframe android:fraction="0.7" android:value="0.5" />
-                    <keyframe android:fraction="1" android:value="0" />
-                </propertyValuesHolder>
-            </objectAnimator>
-        </aapt:attr>
-    </target>
+    <target
+        android:name="forma7"
+        android:animation="@animator/cena_e9d447cca8" />
 
-    <target android:name="forma8">
-        <aapt:attr name="android:animation">
-            <objectAnimator
-                android:duration="2600"
-                android:interpolator="@android:anim/accelerate_decelerate_interpolator"
-                android:repeatCount="5"
-                android:repeatMode="reverse"
-                android:propertyName="fillAlpha"
-                android:valueFrom="0.06"
-                android:valueTo="0.22"
-                android:valueType="floatType" />
-        </aapt:attr>
-    </target>
+    <target
+        android:name="forma8"
+        android:animation="@animator/cena_6081812654" />
 
-    <target android:name="forma9">
-        <aapt:attr name="android:animation">
-            <objectAnimator
-                android:duration="2600"
-                android:interpolator="@android:anim/accelerate_decelerate_interpolator"
-                android:repeatCount="5"
-                android:repeatMode="reverse"
-                android:propertyName="fillAlpha"
-                android:valueFrom="0.78"
-                android:valueTo="1"
-                android:valueType="floatType" />
-        </aapt:attr>
-    </target>
+    <target
+        android:name="forma9"
+        android:animation="@animator/cena_9f4bd5494a" />
 </animated-vector>

@@ -1,4 +1,5 @@
 """Descreve uma cena em camadas e emite o AnimatedVectorDrawable e quadros em SVG para conferência."""
+import hashlib
 import math
 
 CORES = {
@@ -107,7 +108,7 @@ class Cena:
 
     # --- AnimatedVectorDrawable ---
     def avd(s, comentario):
-        alvos = []; cont = [0]
+        alvos = []; cont = [0]; s.animadores = {}
         def nome(g, prefixo):
             if not g.nome:
                 cont[0] += 1; g.nome = f"{prefixo}{cont[0]}"
@@ -132,11 +133,17 @@ class Cena:
                 if v != padrao: at += f'\n{ind}    android:{k}="{v:g}"'
             return f'{ind}<group{at}>\n' + "".join(no(x, ind + "    ") for x in g.filhos) + f'{ind}</group>\n'
         corpo = no(s.raiz, "            ")
+        # Cada animação vira um arquivo em res/animator, com nome tirado do conteúdo: a mesma animação
+        # (o giro da roda, o passo de uma perna) serve a todas as variantes da cena sem se repetir no APK.
         alvo_xml = ""
         for g in alvos:
-            if len(g.anims) == 1: dentro = g.anims[0].xml("            ")
-            else: dentro = "            <set>\n" + "\n".join(a.xml("                ") for a in g.anims) + "\n            </set>"
-            alvo_xml += f'\n    <target android:name="{g.nome}">\n        <aapt:attr name="android:animation">\n{dentro}\n        </aapt:attr>\n    </target>\n'
+            if len(g.anims) == 1: dentro = g.anims[0].xml("")
+            else: dentro = "<set>\n" + "\n".join(a.xml("    ") for a in g.anims) + "\n</set>"
+            dentro = dentro.replace("<objectAnimator", '<objectAnimator xmlns:android="http://schemas.android.com/apk/res/android"', 1) if len(g.anims) == 1 \
+                else dentro.replace("<set>", '<set xmlns:android="http://schemas.android.com/apk/res/android">', 1)
+            nome_do_arquivo = "cena_" + hashlib.sha1(dentro.encode()).hexdigest()[:10]
+            s.animadores[nome_do_arquivo] = '<?xml version="1.0" encoding="utf-8"?>\n' + dentro + "\n"
+            alvo_xml += f'\n    <target\n        android:name="{g.nome}"\n        android:animation="@animator/{nome_do_arquivo}" />\n'
         return (f'<?xml version="1.0" encoding="utf-8"?>\n<!-- {comentario} -->\n'
                 f'<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"\n    xmlns:aapt="http://schemas.android.com/aapt">\n'
                 f'    <aapt:attr name="android:drawable">\n        <vector\n            android:width="{s.l}dp"\n            android:height="{s.a}dp"\n'
