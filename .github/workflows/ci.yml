@@ -122,8 +122,6 @@ jobs:
       - run: mix credo --strict
       - run: mix test --warnings-as-errors
       - run: mix sobelow --exit low
-      - run: mix deps.audit
-      - run: mix hex.audit
       - run: mix dialyzer --format github
 
   frontend:
@@ -143,7 +141,6 @@ jobs:
           bun install --frozen-lockfile
           bun run check
           bun test
-          bun audit
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -167,6 +164,40 @@ jobs:
           bun run build
           bunx cap sync android
           cd android && ./gradlew testDebugUnitTest --console=plain
+
+  # Alerta de segurança em dependência aparece de um dia para o outro, sem ninguém
+  # mexer no código. Em PR para a dev ele travava mudança que não tinha a ver com
+  # ele, inclusive a atualização que o corrigia. Aqui ele roda em todo push na dev
+  # e na main e em todo PR para a main: continua segurando o que vai ser publicado.
+  alertas:
+    name: alertas de dependência
+    if: github.event_name != 'pull_request' || github.base_ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          version-file: .tool-versions
+          version-type: strict
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .tool-versions
+
+      - name: Servidor
+        working-directory: backend
+        run: |
+          mix deps.get
+          mix deps.audit
+          mix hex.audit
+
+      - name: App
+        working-directory: frontend
+        run: |
+          bun install --frozen-lockfile
+          bun audit
 
   arquivos:
     name: arquivos públicos
