@@ -14,13 +14,20 @@ concurrency:
   group: apk
   cancel-in-progress: true
 
-permissions:
-  contents: write
-  checks: read
+# Cada job declara só o que usa.
+permissions: {}
 
+# Dois jobs, de propósito. O primeiro roda código de terceiros (bun, Gradle,
+# plugins, actions de instalação) e não vê segredo nenhum nem pode escrever no
+# repositório. O segundo tem a chave de assinatura e a permissão de publicar, e
+# não roda código de dependência: só as ferramentas do SDK que já vêm na
+# máquina. Uma dependência comprometida não alcança a chave nem a release.
 jobs:
-  release:
-    name: APK de release
+  montar:
+    name: APK sem assinatura
+    permissions:
+      contents: read
+      checks: read
     # Só o CI de um push na main deste repositório, e só se passou inteiro. O CI de
     # um PR (inclusive de fork, com branch chamada main) nunca chega a este job,
     # que tem a chave de assinatura.
@@ -42,6 +49,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.COMMIT }}
+          persist-credentials: false
 
       # O disparo manual não vem de um CI: confere aqui que o commit é a ponta da
       # main e que todos os checks dele passaram.
@@ -57,7 +65,7 @@ jobs:
             exit 1
           fi
           gh api "repos/$GITHUB_REPOSITORY/commits/$COMMIT/check-runs?per_page=100" \
-            --jq '[.check_runs[] | select(.app.slug == "github-actions" and .name != "APK de release")]' \
+            --jq '[.check_runs[] | select(.app.slug == "github-actions" and (.name | startswith("APK") | not))]' \
             > "$RUNNER_TEMP/checks.json"
           if [ "$(jq length "$RUNNER_TEMP/checks.json")" -eq 0 ]; then
             echo "::error::Nenhum check do CI neste commit: espere o CI terminar."
@@ -70,24 +78,6 @@ jobs:
             echo "::error::Checks que não passaram neste commit: $pendentes"
             exit 1
           fi
-
-      - name: Conferir segredos de assinatura
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          faltando=""
-          for nome in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD; do
-            [ -n "${!nome}" ] || faltando="$faltando $nome"
-          done
-          if [ -n "$faltando" ]; then
-            echo "::error::Segredos de assinatura ausentes no repositório:$faltando"
-            exit 1
-          fi
-          keystore_path="$RUNNER_TEMP/farol-release.p12"
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore_path"
-          echo "ANDROID_KEYSTORE_PATH=$keystore_path" >> "$GITHUB_ENV"
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -115,25 +105,67 @@ jobs:
           bun run build
           bunx cap sync android
 
-      - name: Montar o APK assinado
+      - name: Montar o APK sem assinatura
         working-directory: frontend/android
+        run: ./gradlew assembleRelease -PsemAssinatura --console=plain
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apk-sem-assinatura
+          path: frontend/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  assinar:
+    name: APK de release
+    needs: montar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+      # Este job não baixa o repositório: o gh precisa saber de qual se trata.
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apk-sem-assinatura
+
+      - name: Assinar
         env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          ANDROID_KEY_ALIAS: farol
-        run: ./gradlew assembleRelease --console=plain
-
-      - name: Verificar a assinatura
         run: |
-          apksigner=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
-          test -n "$apksigner"
-          "$apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk
+          faltando=""
+          for nome in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD; do
+            [ -n "${!nome}" ] || faltando="$faltando $nome"
+          done
+          if [ -n "$faltando" ]; then
+            echo "::error::Segredos de assinatura ausentes no repositório:$faltando"
+            exit 1
+          fi
+
+          # As ferramentas do SDK que já vêm na máquina do GitHub; nada é instalado aqui.
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          ferramentas=$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          test -x "$ferramentas/apksigner"
+          "$ferramentas/zipalign" -c -P 16 4 app-release-unsigned.apk
+
+          keystore="$RUNNER_TEMP/farol-release.p12"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          "$ferramentas/apksigner" sign \
+            --ks "$keystore" --ks-type pkcs12 --ks-key-alias farol \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
+            --out Farol.apk app-release-unsigned.apk
+          rm -f "$keystore"
+          "$ferramentas/apksigner" verify --print-certs Farol.apk
 
       - name: Publicar na release contínua
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp android/app/build/outputs/apk/release/app-release.apk Farol.apk
           version_code=$((1000 + GITHUB_RUN_NUMBER))
           version_name="0.1.${GITHUB_RUN_NUMBER}"
           sha256=$(sha256sum Farol.apk | cut -d' ' -f1)
@@ -142,12 +174,13 @@ jobs:
             "$version_code" "$version_name" "$COMMIT" "$published_at" "$sha256" > version.json
 
           stamp=$(TZ=America/Sao_Paulo date '+%d/%m %H:%M')
+          assunto=$(gh api "repos/$GH_REPO/commits/$COMMIT" --jq '.commit.message | split("\n")[0]')
           title="APK — $stamp (${COMMIT::7})"
           notes="Build automático de \`${COMMIT::7}\` em $stamp (horário de Brasília), versão $version_name.
 
           APK de release assinado com certificado permanente: as próximas versões instalam por cima.
 
-          $(git log -1 --pretty=%s)"
+          $assunto"
           if gh release view apk-latest >/dev/null 2>&1; then
             gh release edit apk-latest --title "$title" --notes "$notes"
             gh release upload apk-latest Farol.apk version.json --clobber
