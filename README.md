@@ -62,7 +62,7 @@ O Farol tem widgets. Dá para saber onde a pessoa está só de olhar para a tela
 
 Os três mudam de arrumação conforme o tamanho, de uma linha de altura até o quadrado grande, em tema claro e escuro.
 
-Não custam bateria por existir. O widget não tem relógio próprio: busca os dados de carona, logo depois de um envio de posição ou quando o app sai da tela. A cena anima por alguns segundos cada vez que a tela inicial aparece e depois descansa.
+O widget não tem relógio próprio nem serviço rodando: busca os dados de carona, logo depois de um envio de posição ou quando o app sai da tela. A cena anima por alguns segundos cada vez que a tela inicial aparece e depois descansa.
 
 ## O que faz
 
