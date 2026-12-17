@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- As mesmas cores do app (global.css), para o widget parecer um pedaço dele. -->
+    <color name="widget_fundo">#ffffff</color>
+    <color name="widget_superficie">#f5f5f6</color>
+    <color name="widget_borda">#dfe1e4</color>
+    <color name="widget_texto">#1c2024</color>
+    <color name="widget_secundario">#50555c</color>
+    <color name="widget_apoio">#6a7078</color>
+
+    <!-- Do Android 12 em diante o canto é o que o sistema usa para todo widget. -->
+    <dimen name="widget_raio">16dp</dimen>
+    <dimen name="widget_margem">12dp</dimen>
+
+    <style name="FarolWidget" />
+
+    <style name="FarolWidget.Fundo">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:background">@drawable/widget_fundo</item>
+        <item name="android:padding">@dimen/widget_margem</item>
+    </style>
+
+    <style name="FarolWidget.Texto">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <!-- Números da mesma largura: a hora e a distância não dançam de um desenho para o outro. -->
+        <item name="android:fontFeatureSettings">tnum</item>
+    </style>
+
+    <style name="FarolWidget.Texto.Titulo">
+        <item name="android:textColor">@color/widget_texto</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:maxLines">2</item>
+    </style>
+
+    <style name="FarolWidget.Texto.Numero">
+        <item name="android:textColor">@color/widget_texto</item>
+        <item name="android:textSize">24sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+
+    <style name="FarolWidget.Texto.Corpo">
+        <item name="android:textColor">@color/widget_texto</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+
+    <style name="FarolWidget.Texto.Secundario">
+        <item name="android:textColor">@color/widget_secundario</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+
+    <style name="FarolWidget.Texto.Apoio">
+        <item name="android:textColor">@color/widget_apoio</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+
+    <style name="FarolWidget.Inicial">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:background">@drawable/widget_circulo</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">@color/widget_texto</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:maxLines">1</item>
+    </style>
+
+    <style name="FarolWidget.Escolha" parent="@android:style/Theme.DeviceDefault.Light.Dialog.NoActionBar">
+        <item name="android:windowBackground">@drawable/widget_fundo</item>
+    </style>
+</resources>

@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos daqui são o exemplo da galeria de widgets; na tela inicial o código troca todos. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    style="@style/FarolWidget.Fundo"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <FrameLayout
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_marginEnd="8dp">
+
+            <TextView
+                android:id="@+id/rosto_inicial"
+                style="@style/FarolWidget.Inicial"
+                android:text="@string/previa_inicial"
+                android:textSize="11sp" />
+
+            <ImageView
+                android:id="@+id/rosto_foto"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:foreground="@drawable/widget_anel"
+                android:importantForAccessibility="no"
+                android:visibility="gone" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/nome"
+            style="@style/FarolWidget.Texto.Secundario"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:text="@string/previa_nome" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="bottom"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/titulo"
+            style="@style/FarolWidget.Texto.Numero"
+            android:text="@string/previa_distancia" />
+
+        <TextView
+            android:id="@+id/detalhe"
+            style="@style/FarolWidget.Texto.Secundario"
+            android:text="@string/previa_viagens" />
+
+        <TextView
+            android:id="@+id/ultimo_titulo"
+            style="@style/FarolWidget.Texto.Corpo"
+            android:layout_marginTop="6dp"
+            android:text="@string/previa_trajeto" />
+
+        <TextView
+            android:id="@+id/ultimo_detalhe"
+            style="@style/FarolWidget.Texto.Apoio"
+            android:text="@string/previa_trajeto_detalhe" />
+    </LinearLayout>
+</LinearLayout>
