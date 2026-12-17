@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<objectAnimator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="3800"
+    android:interpolator="@android:anim/accelerate_decelerate_interpolator"
+    android:repeatCount="3"
+    android:repeatMode="reverse"
+    android:propertyName="rotation"
+    android:valueFrom="-1.6"
+    android:valueTo="1.6"
+    android:valueType="floatType" />

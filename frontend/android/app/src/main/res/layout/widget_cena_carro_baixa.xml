@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A barra de progresso é o que o launcher anima sozinho: ela põe a cena para rodar enquanto está visível. -->
+<ProgressBar xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/cena"
+    style="@android:style/Widget.ProgressBar"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:layout_gravity="bottom"
+    android:importantForAccessibility="no"
+    android:indeterminateDrawable="@drawable/cena_carro_baixa"
+    android:indeterminateOnly="true"
+    android:maxWidth="400dp"
+    android:maxHeight="400dp"
+    android:minWidth="0dp"
+    android:minHeight="0dp" />

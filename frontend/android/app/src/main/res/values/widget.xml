@@ -7,10 +7,23 @@
     <color name="widget_texto">#1c2024</color>
     <color name="widget_secundario">#50555c</color>
     <color name="widget_apoio">#6a7078</color>
+    <color name="widget_fundo_transparente">#00ffffff</color>
+
+    <!-- Tons das cenas animadas do widget de pessoa, do mais distante ao mais próximo. -->
+    <color name="cena_longe">#eceef0</color>
+    <color name="cena_meio">#d3d6da</color>
+    <color name="cena_chao">#aeb2b8</color>
+    <color name="cena_corpo2">#878c95</color>
+    <color name="cena_corpo">#5a6068</color>
+    <color name="cena_tinta">#1c2024</color>
+    <color name="cena_luz">#ffffff</color>
 
     <!-- Do Android 12 em diante o canto é o que o sistema usa para todo widget. -->
     <dimen name="widget_raio">16dp</dimen>
     <dimen name="widget_margem">12dp</dimen>
+    <!-- Até o Android 11 a cena fica dentro da margem; do 12 em diante encosta na borda, recortada pelo canto do widget. -->
+    <dimen name="widget_recuo_da_cena">12dp</dimen>
+    <dimen name="widget_recuo_da_bateria">0dp</dimen>
 
     <style name="FarolWidget" />
 
@@ -19,6 +32,10 @@
         <item name="android:layout_height">match_parent</item>
         <item name="android:background">@drawable/widget_fundo</item>
         <item name="android:padding">@dimen/widget_margem</item>
+    </style>
+
+    <style name="FarolWidget.Fundo.Sangrado">
+        <item name="android:padding">0dp</item>
     </style>
 
     <style name="FarolWidget.Texto">
@@ -35,6 +52,14 @@
         <item name="android:textSize">17sp</item>
         <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:maxLines">2</item>
+    </style>
+
+    <style name="FarolWidget.Texto.TituloGrande" parent="FarolWidget.Texto.Titulo">
+        <item name="android:textSize">22sp</item>
+    </style>
+
+    <style name="FarolWidget.Texto.SecundarioGrande" parent="FarolWidget.Texto.Secundario">
+        <item name="android:textSize">15sp</item>
     </style>
 
     <style name="FarolWidget.Texto.Numero">

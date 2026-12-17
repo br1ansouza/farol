@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<objectAnimator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="24000"
+    android:interpolator="@android:anim/linear_interpolator"
+    android:repeatCount="0"
+    android:propertyName="translateX"
+    android:valueFrom="0"
+    android:valueTo="-168"
+    android:valueType="floatType" />

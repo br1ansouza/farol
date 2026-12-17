@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- O widget de percursos com uma linha de altura: foto, o número do dia e, onde há largura, o último percurso ao lado. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    style="@style/FarolWidget.Fundo"
+    android:baselineAligned="false"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <FrameLayout
+        android:layout_width="40dp"
+        android:layout_height="40dp">
+
+        <TextView
+            android:id="@+id/rosto_inicial"
+            style="@style/FarolWidget.Inicial"
+            android:textSize="16sp" />
+
+        <ImageView
+            android:id="@+id/rosto_foto"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:foreground="@drawable/widget_anel"
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_weight="45"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/titulo"
+            style="@style/FarolWidget.Texto.Numero" />
+
+        <TextView
+            android:id="@+id/detalhe"
+            style="@style/FarolWidget.Texto.Secundario" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/lado"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_weight="55"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/ultimo_titulo"
+            style="@style/FarolWidget.Texto.Corpo" />
+
+        <TextView
+            android:id="@+id/ultimo_detalhe"
+            style="@style/FarolWidget.Texto.Apoio" />
+    </LinearLayout>
+</LinearLayout>
