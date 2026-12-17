@@ -23,17 +23,15 @@ defmodule FarolWeb.GrupoController do
   end
 
   def trancar(conn, _params) do
-    :ok = Acesso.trancar(conn.assigns.aparelho)
-    show(conn, %{})
+    with :ok <- Acesso.trancar(conn.assigns.aparelho), do: show(conn, %{})
   end
 
   def destrancar(conn, _params) do
-    :ok = Acesso.destrancar(conn.assigns.aparelho)
-    show(conn, %{})
+    with :ok <- Acesso.destrancar(conn.assigns.aparelho), do: show(conn, %{})
   end
 
   def trocar_chave(conn, _params) do
-    {:ok, chave} = Acesso.trocar_chave(conn.assigns.aparelho)
-    json(conn, %{chave: chave})
+    with {:ok, chave} <- Acesso.trocar_chave(conn.assigns.aparelho),
+         do: json(conn, %{chave: chave})
   end
 end
