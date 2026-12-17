@@ -10,6 +10,7 @@ import dev.br1ansouza.farol.localizacao.Atuadores
 import dev.br1ansouza.farol.localizacao.Fila
 import dev.br1ansouza.farol.recados.Recados
 import dev.br1ansouza.farol.resumo.ResumoDaSemana
+import dev.br1ansouza.farol.widget.Widgets
 
 object Sessao {
     /** Apaga do aparelho tudo que o ligava ao grupo: coleta, fila, endereço e chave. */
@@ -26,5 +27,7 @@ object Sessao {
         File(app.cacheDir, "fotos").deleteRecursively()
         // O último estado do grupo fica em cache na WebView; sai junto.
         Handler(Looper.getMainLooper()).post { WebStorage.getInstance().deleteAllData() }
+        // Os widgets da tela inicial param de mostrar o grupo, e o que guardavam dele é apagado.
+        Widgets.redesenhar(app)
     }
 }

@@ -59,12 +59,7 @@ object Widgets {
 
     /** Chamado pela remessa de posições, na linha dela, com o aparelho ainda acordado. */
     fun aposRemessa(context: Context, resultado: Remessa.Resultado) {
-        when (resultado) {
-            Remessa.Resultado.ENVIADA -> renovar(context, ENTRE_REMESSAS_MS)
-            // O aparelho foi removido do grupo: o que os widgets mostravam sai da tela.
-            Remessa.Resultado.REMOVIDO -> redesenhar(context)
-            else -> Unit
-        }
+        if (resultado == Remessa.Resultado.ENVIADA) renovar(context, ENTRE_REMESSAS_MS)
     }
 
     /** O app saiu da tela: o widget passa a mostrar o mesmo que a pessoa acabou de ver. */
@@ -115,9 +110,8 @@ object Widgets {
         if (novo != null) {
             baixarFotos(app, novo.pessoas)
             guardar(app, novo, aparelho)
+            redesenhar(app)
         }
-        // Também quando a busca falhou porque o aparelho foi removido: aí o desenho é o de quem está sem grupo.
-        if (novo != null || !armazem.membro) redesenhar(app)
     }
 
     /** Redesenha todos os widgets com o que está guardado, sem rede. */

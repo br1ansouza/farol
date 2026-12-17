@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gerado por scripts/cenas-do-widget (edite lá). Cena do widget de pessoa, sem movimento, só a paisagem: versão com céu de noite, para o widget alto. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="106dp"
+            android:height="89dp"
+            android:viewportWidth="106"
+            android:viewportHeight="89">
+            <group>
+                <group
+                    android:translateX="-34.76"
+                    android:translateY="85">
+                    <group>
+                        <group
+                            android:translateX="60.2"
+                            android:translateY="-67.2">
+                            <path
+                                android:fillColor="@color/cena_corpo2"
+                                android:pathData="M-6.2,0a6.2,6.2 0 1,0 12.4,0a6.2,6.2 0 1,0 -12.4,0Z" />
+                            <path
+                                android:fillColor="@color/widget_fundo"
+                                android:pathData="M-2.5,-1.9a5.4,5.4 0 1,0 10.8,0a5.4,5.4 0 1,0 -10.8,0Z" />
+                        </group>
+                        <path
+                            android:fillColor="@color/cena_corpo2"
+                            android:fillAlpha="0.5"
+                            android:pathData="M50.82,-74.32a0.9,0.9 0 1,0 1.8,0a0.9,0.9 0 1,0 -1.8,0Z" />
+                        <path
+                            android:fillColor="@color/cena_corpo2"
+                            android:fillAlpha="0.5"
+                            android:pathData="M78.58,-60.97a0.7,0.7 0 1,0 1.4,0a0.7,0.7 0 1,0 -1.4,0Z" />
+                        <path
+                            android:fillColor="@color/cena_corpo2"
+                            android:fillAlpha="0.5"
+                            android:pathData="M99.68,-76.99a0.8,0.8 0 1,0 1.6,0a0.8,0.8 0 1,0 -1.6,0Z" />
+                        <path
+                            android:fillColor="@color/cena_corpo2"
+                            android:fillAlpha="0.5"
+                            android:pathData="M133.7,-47.62a0.7,0.7 0 1,0 1.4,0a0.7,0.7 0 1,0 -1.4,0Z" />
+                        <path
+                            android:fillColor="@color/cena_corpo2"
+                            android:fillAlpha="0.5"
+                            android:pathData="M88.22,-45.84a0.6,0.6 0 1,0 1.2,0a0.6,0.6 0 1,0 -1.2,0Z" />
+                        <path
+                            android:fillColor="@color/cena_corpo2"
+                            android:fillAlpha="0.5"
+                            android:pathData="M45.82,-47.62a0.6,0.6 0 1,0 1.2,0a0.6,0.6 0 1,0 -1.2,0Z" />
+                    </group>
+                    <group>
+                        <group>
+                            <group
+                                android:translateY="-51.18"
+                                android:scaleX="1.1"
+                                android:scaleY="1.1">
+                                <path
+                                    android:fillColor="@color/cena_longe"
+                                    android:pathData="M-6,-3h12a3,3 0 0,1 3,3v0a3,3 0 0,1 -3,3h-12a3,3 0 0,1 -3,-3v0a3,3 0 0,1 3,-3Z" />
+                                <path
+                                    android:fillColor="@color/cena_longe"
+                                    android:pathData="M-6.6,-3.4a3.6,3.6 0 1,0 7.2,0a3.6,3.6 0 1,0 -7.2,0Z" />
+                                <path
+                                    android:fillColor="@color/cena_longe"
+                                    android:pathData="M-1.8,-4.6a4.4,4.4 0 1,0 8.8,0a4.4,4.4 0 1,0 -8.8,0Z" />
+                            </group>
+                        </group>
+                        <group>
+                            <group
+                                android:translateY="-63.64"
+                                android:scaleX="0.7"
+                                android:scaleY="0.7">
+                                <path
+                                    android:fillColor="@color/cena_longe"
+                                    android:pathData="M-6,-3h12a3,3 0 0,1 3,3v0a3,3 0 0,1 -3,3h-12a3,3 0 0,1 -3,-3v0a3,3 0 0,1 3,-3Z" />
+                                <path
+                                    android:fillColor="@color/cena_longe"
+                                    android:pathData="M-6.6,-3.4a3.6,3.6 0 1,0 7.2,0a3.6,3.6 0 1,0 -7.2,0Z" />
+                                <path
+                                    android:fillColor="@color/cena_longe"
+                                    android:pathData="M-1.8,-4.6a4.4,4.4 0 1,0 8.8,0a4.4,4.4 0 1,0 -8.8,0Z" />
+                            </group>
+                        </group>
+                    </group>
+                    <path
+                        android:fillColor="@color/cena_longe"
+                        android:pathData="M0,0V-12.1C20.16,-23.1 36.96,-23.1 57.12,-13.64S87.36,-2.64 107.52,-11S147.84,-21.56 168,-12.1V0Z" />
+                    <group
+                        android:translateX="30">
+                        <path
+                            android:fillColor="@color/cena_meio"
+                            android:pathData="M-0.7,-4h1.4v4h-1.4Z" />
+                        <path
+                            android:fillColor="@color/cena_meio"
+                            android:pathData="M0,-17L4.2,-9.5H2.4L5.4,-3.2H-5.4L-2.4,-9.5H-4.2Z" />
+                    </group>
+                    <group
+                        android:translateX="58">
+                        <path
+                            android:fillColor="@color/cena_meio"
+                            android:pathData="M-0.8,-8.05h1.6v8.05h-1.6Z" />
+                        <path
+                            android:fillColor="@color/cena_meio"
+                            android:pathData="M-5.29,-12.07a5.29,5.29 0 1,0 10.58,0a5.29,5.29 0 1,0 -10.58,0Z" />
+                        <path
+                            android:fillColor="@color/cena_meio"
+                            android:pathData="M-7.13,-9.43a3.45,3.45 0 1,0 6.9,0a3.45,3.45 0 1,0 -6.9,0Z" />
+                        <path
+                            android:fillColor="@color/cena_meio"
+                            android:pathData="M0.69,-9.2a3.1,3.1 0 1,0 6.21,0a3.1,3.1 0 1,0 -6.21,0Z" />
+                    </group>
+                    <group
+                        android:translateX="112">
+                        <path
+                            android:fillColor="@color/cena_meio"
+                            android:pathData="M-0.7,-5h1.4v5h-1.4Z" />
+                        <path
+                            android:fillColor="@color/cena_meio"
+                            android:pathData="M0,-21.25L5.25,-11.88H3L6.75,-4H-6.75L-3,-11.88H-5.25Z" />
+                    </group>
+                    <group
+                        android:translateX="124">
+                        <path
+                            android:fillColor="@color/cena_meio"
+                            android:pathData="M-0.7,-3.4h1.4v3.4h-1.4Z" />
+                        <path
+                            android:fillColor="@color/cena_meio"
+                            android:pathData="M0,-14.45L3.57,-8.07H2.04L4.59,-2.72H-4.59L-2.04,-8.07H-3.57Z" />
+                    </group>
+                    <group
+                        android:translateX="150">
+                        <path
+                            android:fillColor="@color/cena_meio"
+                            android:pathData="M-0.8,-6.65h1.6v6.65h-1.6Z" />
+                        <path
+                            android:fillColor="@color/cena_meio"
+                            android:pathData="M-4.37,-9.97a4.37,4.37 0 1,0 8.74,0a4.37,4.37 0 1,0 -8.74,0Z" />
+                        <path
+                            android:fillColor="@color/cena_meio"
+                            android:pathData="M-5.89,-7.79a2.85,2.85 0 1,0 5.7,0a2.85,2.85 0 1,0 -5.7,0Z" />
+                        <path
+                            android:fillColor="@color/cena_meio"
+                            android:pathData="M0.57,-7.6a2.56,2.56 0 1,0 5.13,0a2.56,2.56 0 1,0 -5.13,0Z" />
+                    </group>
+                    <path
+                        android:fillColor="@color/cena_longe"
+                        android:pathData="M0,0h168v14h-168Z" />
+                    <path
+                        android:fillColor="@color/cena_chao"
+                        android:pathData="M0,0h168v1.1h-168Z" />
+                    <group>
+                        <path
+                            android:fillColor="@color/cena_meio"
+                            android:pathData="M4,0L5,-2.6L6,0L6.8,-1.8L7.8,0Z" />
+                        <path
+                            android:fillColor="@color/cena_meio"
+                            android:pathData="M44,0L45,-3.6L46,0L46.8,-1.8L47.8,0Z" />
+                        <path
+                            android:fillColor="@color/cena_meio"
+                            android:pathData="M78,0L79,-2.6L80,0L80.8,-1.8L81.8,0Z" />
+                        <path
+                            android:fillColor="@color/cena_meio"
+                            android:pathData="M96,0L97,-3.6L98,0L98.8,-1.8L99.8,0Z" />
+                        <path
+                            android:fillColor="@color/cena_meio"
+                            android:pathData="M160,0L161,-2.6L162,0L162.8,-1.8L163.8,0Z" />
+                    </group>
+                </group>
+                <path android:pathData="M0,0h20v89h-20Z">
+                    <aapt:attr name="android:fillColor">
+                        <gradient
+                            android:endColor="@color/widget_fundo_transparente"
+                            android:endX="20"
+                            android:startColor="@color/widget_fundo"
+                            android:startX="0"
+                            android:type="linear" />
+                    </aapt:attr>
+                </path>
+            </group>
+        </vector>
+    </aapt:attr>
+</animated-vector>

@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- O widget de pessoa com uma linha de altura: foto, texto ao lado e a cena no que sobra. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    style="@style/FarolWidget.Fundo.Sangrado"
+    android:baselineAligned="false"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <FrameLayout
+        android:id="@+id/rosto"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginStart="@dimen/widget_margem">
+
+        <TextView
+            android:id="@+id/rosto_inicial"
+            style="@style/FarolWidget.Inicial"
+            android:text="@string/previa_inicial"
+            android:textSize="16sp" />
+
+        <ImageView
+            android:id="@+id/rosto_foto"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:foreground="@drawable/widget_anel"
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:id="@+id/texto"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:layout_weight="45"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/nome"
+            style="@style/FarolWidget.Texto.Secundario" />
+
+        <TextView
+            android:id="@+id/titulo"
+            style="@style/FarolWidget.Texto.Titulo"
+            android:maxLines="1" />
+
+        <TextView
+            android:id="@+id/detalhe"
+            style="@style/FarolWidget.Texto.Secundario" />
+    </LinearLayout>
+
+    <!-- O lado direito: a cena animada embaixo e a bateria no canto de cima. -->
+    <RelativeLayout
+        android:id="@+id/lado"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginTop="@dimen/widget_recuo_da_cena"
+        android:layout_marginEnd="@dimen/widget_recuo_da_cena"
+        android:layout_marginBottom="@dimen/widget_recuo_da_cena"
+        android:layout_weight="55">
+
+        <FrameLayout
+            android:id="@+id/pista"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <TextView
+            android:id="@+id/bateria"
+            style="@style/FarolWidget.Texto.Apoio"
+            android:layout_width="wrap_content"
+            android:layout_alignParentEnd="true"
+            android:layout_marginTop="@dimen/widget_recuo_da_bateria"
+            android:layout_marginEnd="@dimen/widget_recuo_da_bateria"
+            android:text="@string/previa_bateria" />
+
+        <ImageView
+            android:id="@+id/bateria_icone"
+            android:layout_width="14dp"
+            android:layout_height="14dp"
+            android:layout_alignTop="@id/bateria"
+            android:layout_marginTop="1dp"
+            android:layout_marginEnd="4dp"
+            android:layout_toStartOf="@id/bateria"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_widget_bateria" />
+    </RelativeLayout>
+</LinearLayout>
