@@ -127,4 +127,16 @@ defmodule Farol.AvisosTest do
     enviar(dono, @em_casa, %{"bateria" => 10})
     assert avisos(outro) == ["está com 10% de bateria"]
   end
+
+  test "aparelho que fica entrando e saindo do lugar para de avisar o grupo", %{
+    dono: dono,
+    outro: outro
+  } do
+    for _ <- 1..10 do
+      enviar(dono, @na_rua, %{"estado" => "em_veiculo", "velocidade_ms" => 12.0})
+      enviar(dono, @em_casa)
+    end
+
+    assert length(avisos(outro)) == 6
+  end
 end

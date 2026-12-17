@@ -3,6 +3,7 @@ defmodule FarolWeb.MensagemController do
 
   require Logger
 
+  alias Farol.Acesso.Limite
   alias Farol.Mensagens
   alias Phoenix.Socket.Broadcast
 
@@ -11,6 +12,9 @@ defmodule FarolWeb.MensagemController do
   # Formato de eventos enviados pelo servidor: linha "data:" é aviso, linha ":" é comentário.
   @aviso "data: m\n\n"
   @pulso ": p\n\n"
+  # Cada fluxo dura minutos e o app mantém um só. Com a rede caindo ele reabre
+  # com recuo de 5 s em diante; acima disto é alguém empilhando conexões.
+  @fluxos_por_minuto 20
 
   def create(conn, %{"para" => para, "texto" => texto}) do
     with {:ok, mensagem} <- Mensagens.enviar(conn.assigns.aparelho, para, texto) do
@@ -46,6 +50,13 @@ defmodule FarolWeb.MensagemController do
   """
   def fluxo(conn, _params) do
     aparelho = conn.assigns.aparelho
+
+    if Limite.permitir?({:fluxo, aparelho.id}, @fluxos_por_minuto, 60),
+      do: abrir_fluxo(conn, aparelho),
+      else: {:error, :muitas_tentativas}
+  end
+
+  defp abrir_fluxo(conn, aparelho) do
     opcoes = Application.fetch_env!(:farol, :fluxo_de_recados)
     # Pelo segundo tópico chega o aviso de que o aparelho foi removido do grupo.
     topicos = ["caixa:#{aparelho.id}", "aparelho:#{aparelho.id}"]
