@@ -342,7 +342,7 @@ defmodule Farol.Acesso do
 
   defp dados_do_aparelho(%{"nome" => nome, "chave_publica" => chave_publica})
        when is_binary(chave_publica) do
-    with {:ok, nome} <- nome(nome),
+    with {:ok, nome} <- Nome.de_aparelho(nome),
          {:ok, der} <- Base.decode64(chave_publica),
          true <- Assinatura.chave_valida?(der) do
       {:ok, nome, der}
