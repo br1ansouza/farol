@@ -66,6 +66,55 @@
             </intent-filter>
         </receiver>
 
+        <!-- Widgets da tela inicial. Não exportados: quem fala com eles é o sistema, a pedido do launcher. -->
+        <receiver
+            android:name=".widget.WidgetDaPessoa"
+            android:exported="false"
+            android:label="@string/widget_pessoa">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_pessoa" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.WidgetDoGrupo"
+            android:exported="false"
+            android:label="@string/widget_grupo">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_grupo" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.WidgetDePercursos"
+            android:exported="false"
+            android:label="@string/widget_percursos">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_percursos" />
+        </receiver>
+
+        <!-- Escolhe de quem é o widget. Fora das tarefas recentes: é um passo do launcher, não uma tela do app. -->
+        <activity
+            android:name=".widget.EscolhaDaPessoa"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/FarolWidget.Escolha">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

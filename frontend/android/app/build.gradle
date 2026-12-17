@@ -7,6 +7,7 @@ def junitVersion = rootProject.ext.junitVersion
 def playServicesLocationVersion = '21.4.0'
 def androidxWorkVersion = '2.12.0'
 def androidxBiometricVersion = '1.4.0'
+def orgJsonVersion = '20261213'
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
@@ -90,6 +91,8 @@ dependencies {
     implementation "androidx.work:work-runtime:$androidxWorkVersion"
     implementation "androidx.biometric:biometric:$androidxBiometricVersion"
     testImplementation "junit:junit:$junitVersion"
+    // No aparelho o org.json é do Android; nos testes de JVM ele precisa vir de fora.
+    testImplementation "org.json:json:$orgJsonVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
 }
