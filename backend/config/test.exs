@@ -38,3 +38,6 @@ config :farol, fluxo_de_recados: [duracao_ms: 1_500, pulso_ms: 100]
 
 # Os testes criam grupos o tempo todo; a cota real é testada à parte.
 config :farol, grupos_por_dia: [por_origem: 100_000, no_servidor: 100_000]
+
+# Os testes mandam centenas de lotes num instante; a cota real é testada à parte.
+config :farol, cota_de_posicoes: [lotes_por_minuto: 1_000_000, por_dia: 100_000_000]
