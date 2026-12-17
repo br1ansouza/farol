@@ -18,17 +18,17 @@
     "apk:debug": "bun run cap:sync && cd android && ./gradlew assembleDebug"
   },
   "dependencies": {
-    "@capacitor/android": "^9.1.1",
-    "@capacitor/core": "^9.1.1",
-    "lucide-react": "^1.90.0",
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "lucide-react": "^1.91.0",
     "maplibre-gl": "^6.22.0",
-    "phoenix": "^1.8.18",
+    "phoenix": "^1.8.19",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.10",
-    "@capacitor/cli": "^9.1.1",
+    "@biomejs/biome": "^2.6.11",
+    "@capacitor/cli": "^9.2.0",
     "@rsbuild/core": "^2.3.10",
     "@rsbuild/plugin-react": "^2.1.1",
     "@rsbuild/plugin-tailwindcss": "^2.0.5",
