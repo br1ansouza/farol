@@ -22,6 +22,7 @@ import dev.br1ansouza.farol.acesso.Api
 import dev.br1ansouza.farol.acesso.Sessao
 import dev.br1ansouza.farol.localizacao.Armazem
 import dev.br1ansouza.farol.localizacao.Contador
+import dev.br1ansouza.farol.widget.Widgets
 import java.io.IOException
 import java.net.HttpURLConnection
 import kotlin.concurrent.thread
@@ -120,6 +121,7 @@ class ServicoDeRecados : Service() {
                 // O servidor não reconhece mais este aparelho: foi removido do grupo.
                 Fim.REMOVIDO -> {
                     Sessao.encerrar(applicationContext)
+                    Widgets.redesenhar(applicationContext)
                     return
                 }
                 Fim.NORMAL -> falhas = 0
