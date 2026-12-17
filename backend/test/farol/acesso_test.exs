@@ -175,6 +175,31 @@ defmodule Farol.AcessoTest do
                Acesso.eventos(primeiro)
     end
 
+    # A requisição do removido já tinha passado pela autenticação quando a
+    # remoção aconteceu: o servidor ainda tem o aparelho dele na mão.
+    test "quem foi removido no meio do pedido não troca a chave nem destranca o grupo" do
+      %{aparelho: primeiro, chave: chave} = grupo_fixture()
+      %{aparelho: segundo} = entrar_fixture(chave)
+      :ok = Acesso.remover_aparelho(primeiro, segundo.id)
+
+      assert {:error, :fora_do_grupo} = Acesso.trocar_chave(segundo)
+      assert {:error, :fora_do_grupo} = Acesso.destrancar(segundo)
+      assert {:error, :fora_do_grupo} = Acesso.trancar(segundo)
+
+      assert %{grupo: %{trancado: true}} = Acesso.grupo_de(primeiro)
+      refute Enum.any?(Acesso.eventos(primeiro), &(&1.tipo == "chave_trocada"))
+    end
+
+    test "quem foi removido no meio do pedido não remove ninguém" do
+      %{aparelho: primeiro, chave: chave} = grupo_fixture()
+      %{aparelho: segundo} = entrar_fixture(chave)
+      %{aparelho: terceiro} = entrar_fixture(chave)
+      :ok = Acesso.remover_aparelho(primeiro, segundo.id)
+
+      assert {:error, :fora_do_grupo} = Acesso.remover_aparelho(segundo, terceiro.id)
+      assert %{aparelhos: [_, _]} = Acesso.grupo_de(primeiro)
+    end
+
     test "remover outro aparelho invalida a chave e tranca o grupo" do
       %{aparelho: primeiro, chave: chave} = grupo_fixture()
       %{aparelho: segundo} = entrar_fixture(chave)

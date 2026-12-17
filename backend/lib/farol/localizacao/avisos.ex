@@ -11,6 +11,7 @@ defmodule Farol.Localizacao.Avisos do
   import Ecto.Query
 
   alias Farol.Acesso.Aparelho
+  alias Farol.Acesso.Limite
   alias Farol.Lugares.Lugar
   alias Farol.Mensagens
   alias Farol.Repo
@@ -22,6 +23,8 @@ defmodule Farol.Localizacao.Avisos do
   @bateria_baixa 10
   # Só volta a avisar depois de a bateria subir com folga.
   @bateria_recuperada 20
+  @avisos_por_janela 6
+  @janela_de_avisos_s 10 * 60
 
   @doc """
   Confere a posição nova contra o que o grupo já foi avisado. `anterior` é o
@@ -47,7 +50,7 @@ defmodule Farol.Localizacao.Avisos do
        )
        when id != avisado do
     if devagar?(posicao) and trocar_lugar_avisado(anterior.id, avisado, id) and avisa do
-      Mensagens.avisar_grupo(anterior, "chegou em #{nome}")
+      avisar(anterior, "chegou em #{nome}")
     end
   end
 
@@ -63,7 +66,7 @@ defmodule Farol.Localizacao.Avisos do
     nome = Repo.one(from l in Lugar, where: l.id == ^avisado, select: l.nome)
 
     if trocar_lugar_avisado(anterior.id, avisado, nil) and avisa and is_binary(nome) do
-      Mensagens.avisar_grupo(anterior, "saiu de #{nome}")
+      avisar(anterior, "saiu de #{nome}")
     end
   end
 
@@ -91,7 +94,7 @@ defmodule Farol.Localizacao.Avisos do
     ainda_nao = from a in Aparelho, where: a.id == ^anterior.id and not a.bateria_baixa_avisada
 
     if mudou?(ainda_nao, bateria_baixa_avisada: true) do
-      Mensagens.avisar_grupo(anterior, "está com #{nivel}% de bateria")
+      avisar(anterior, "está com #{nivel}% de bateria")
     end
   end
 
@@ -101,6 +104,14 @@ defmodule Farol.Localizacao.Avisos do
   end
 
   defp bateria(_anterior, _nivel, _recente), do: :ok
+
+  # Chegar e sair de verdade leva minutos. Aparelho que alterna posições para
+  # disparar aviso atrás de aviso para de incomodar o grupo aqui; o estado dele
+  # segue sendo atualizado.
+  defp avisar(aparelho, texto) do
+    if Limite.permitir?({:aviso, aparelho.id}, @avisos_por_janela, @janela_de_avisos_s),
+      do: Mensagens.avisar_grupo(aparelho, texto)
+  end
 
   defp mudou?(consulta, mudancas) do
     {quantos, _} = Repo.update_all(consulta, set: mudancas)

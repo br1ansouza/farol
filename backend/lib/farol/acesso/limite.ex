@@ -14,12 +14,17 @@ defmodule Farol.Acesso.Limite do
 
   def start_link(opcoes), do: GenServer.start_link(__MODULE__, opcoes, name: __MODULE__)
 
-  @doc "Registra uma tentativa e diz se ela ainda cabe no limite da janela."
-  @spec permitir?(term(), pos_integer(), pos_integer()) :: boolean()
-  def permitir?(chave, maximo, janela_s) do
+  @doc """
+  Registra uma tentativa e diz se ela ainda cabe no limite da janela. `peso` é
+  quanto a tentativa consome: um lote conta pelo número de itens.
+  """
+  @spec permitir?(term(), pos_integer(), pos_integer(), pos_integer()) :: boolean()
+  def permitir?(chave, maximo, janela_s, peso \\ 1) do
     janela = div(System.os_time(:second), janela_s)
     expira = (janela + 1) * janela_s
-    :ets.update_counter(@tabela, {chave, janela}, {2, 1}, {{chave, janela}, 0, expira}) <= maximo
+
+    :ets.update_counter(@tabela, {chave, janela}, {2, peso}, {{chave, janela}, 0, expira}) <=
+      maximo
   end
 
   @doc "Conta uma ocorrência sem decidir nada. Usado para falhas que só bloqueiam em conjunto."

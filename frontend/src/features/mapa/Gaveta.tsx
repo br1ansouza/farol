@@ -16,13 +16,7 @@ import { Marca } from '@/components/Marca';
 import type { Aparelho } from '@/lib/grupo';
 
 export type Destino =
-  | 'aparelhos'
-  | 'lugares'
-  | 'resumo'
-  | 'grupo'
-  | 'diagnostico'
-  | 'perfil'
-  | 'atualizacao';
+  'aparelhos' | 'lugares' | 'resumo' | 'grupo' | 'diagnostico' | 'perfil' | 'atualizacao';
 
 interface Props {
   nomeDoGrupo: string;

@@ -26,6 +26,9 @@ defmodule Farol.Percursos do
   @tolerancia_do_tracado 0.0001
   # Leitura pior que isso não diz por onde o aparelho passou.
   @precisao_maxima_m 100
+  # Teto das leituras que entram na conta de uma vez. Dez dias de um aparelho
+  # que roda três horas por dia lendo a cada 3 s dão 36 mil.
+  @leituras_maximas 50_000
   # Teto do que uma consulta por período devolve: dez dias de um grupo cabem com folga.
   @maximo_no_periodo 1_000
 
@@ -214,11 +217,13 @@ defmodule Farol.Percursos do
     end
   end
 
+  # As mais recentes, até o teto, devolvidas em ordem de horário.
   defp leituras(aparelho_id, desde) do
     consulta =
       from p in Posicao,
         where: p.aparelho_id == ^aparelho_id and p.precisao_m <= ^@precisao_maxima_m,
-        order_by: [asc: p.registrada_em, asc: p.id],
+        order_by: [desc: p.registrada_em, desc: p.id],
+        limit: @leituras_maximas,
         select: %{
           em: p.registrada_em,
           lat: p.lat,
@@ -229,7 +234,9 @@ defmodule Farol.Percursos do
           recebida_em: p.inserted_at
         }
 
-    Repo.all(if desde, do: where(consulta, [p], p.registrada_em >= ^desde), else: consulta)
+    if(desde, do: where(consulta, [p], p.registrada_em >= ^desde), else: consulta)
+    |> Repo.all()
+    |> Enum.reverse()
   end
 
   # Até quando se sabe que o aparelho não mandou mais nada. No lote que acabou
