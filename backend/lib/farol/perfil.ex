@@ -12,7 +12,7 @@ defmodule Farol.Perfil do
   @envios_por_hora 10
 
   def renomear(%Aparelho{} = aparelho, nome) do
-    case Nome.limpar(nome) do
+    case Nome.de_aparelho(nome) do
       {:ok, limpo} ->
         {1, _} =
           Repo.update_all(from(a in Aparelho, where: a.id == ^aparelho.id), set: [nome: limpo])

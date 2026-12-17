@@ -38,4 +38,19 @@ defmodule Farol.Acesso.Nome do
   end
 
   def limpar(_), do: :error
+
+  @doc """
+  Nome de aparelho: o mesmo cuidado, e não pode ser o nome do app. É o nome do
+  aparelho que aparece como remetente na notificação de recado, e "Farol" é o
+  título dos avisos do próprio app.
+  """
+  @spec de_aparelho(term()) :: {:ok, String.t()} | :error
+  def de_aparelho(texto) do
+    with {:ok, limpo} <- limpar(texto),
+         false <- String.downcase(limpo) == "farol" do
+      {:ok, limpo}
+    else
+      _ -> :error
+    end
+  end
 end
