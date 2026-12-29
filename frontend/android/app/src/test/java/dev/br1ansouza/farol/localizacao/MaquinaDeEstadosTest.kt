@@ -48,6 +48,7 @@ class MaquinaDeEstadosTest {
     fun `primeira posicao parado arma a cerca e nao liga gps`() {
         val (situacao, efeitos) = rodar(Situacao(), posicao(amostra(0.0)))
 
+        assertTrue(Efeito.EnviarAgora in efeitos)
         assertEquals(Estado.PARADO, situacao.estado)
         assertEquals(Coleta.BATIMENTO, situacao.coleta)
         assertTrue(efeitos.any { it is Efeito.ArmarCerca })

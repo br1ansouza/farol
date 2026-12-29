@@ -318,7 +318,9 @@ class MaquinaDeEstados(private val p: Parametros = Parametros()) {
         }
         if (depois.coleta != antes.coleta) add(Efeito.Coletar(depois.coleta))
         if (depois.leituraAvulsaEm != null && depois.leituraAvulsaEm != antes.leituraAvulsaEm) add(Efeito.LerComGps)
-        if (depois.estado != antes.estado) add(Efeito.EnviarAgora)
+        if (depois.estado != antes.estado || (antes.ultima == null && depois.ultima != null)) {
+            add(Efeito.EnviarAgora)
+        }
     }
 
     companion object {

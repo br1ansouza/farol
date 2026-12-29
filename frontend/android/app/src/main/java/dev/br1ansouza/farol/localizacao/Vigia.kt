@@ -48,8 +48,11 @@ class Vigia(context: Context, parametros: WorkerParameters) : Worker(context, pa
             }
         }
 
-        // O que tiver ficado na fila segue agora; se falhar, a reserva do envio insiste.
-        Remessa.pedir(app)
+        // Não furar o horário do batimento a cada conferência de quinze minutos.
+        val primeira = Fila.de(app).proximas(1).firstOrNull()
+        if (primeira != null && !Batimento.podeEsperar(armazem.situacao.estado, primeira, System.currentTimeMillis())) {
+            Remessa.pedir(app)
+        }
         return Result.success()
     }
 

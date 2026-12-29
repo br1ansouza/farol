@@ -58,7 +58,11 @@ object Atuadores {
             is Efeito.Gravar -> {
                 Fila.de(context).inserir(efeito.amostra, efeito.estado, bateria(context))
                 Armazem(context).contar(Contador.POSICOES_GRAVADAS)
-                Remessa.pedir(context, intervaloDoLote(situacao.coleta))
+                if (efeito.estado == Estado.PARADO) {
+                    Remessa.agendarBatimento(context)
+                } else {
+                    Remessa.pedir(context, intervaloDoLote(situacao.coleta))
+                }
             }
             Efeito.EnviarAgora -> Remessa.pedir(context)
             Efeito.LerComGps -> lerComGps(context)
@@ -218,7 +222,7 @@ object Atuadores {
     }
 
     // Em percurso o grupo acompanha quase ao vivo; andando, uma remessa por minuto basta.
-    // Parado, cada leitura é rara e segue na hora.
+    // Em movimento com bateria baixa, cada leitura é rara e segue na hora.
     private fun intervaloDoLote(coleta: Coleta): Long = when (coleta) {
         Coleta.ALTA_PRECISAO -> TimeUnit.SECONDS.toMillis(30)
         Coleta.BALANCEADA -> TimeUnit.MINUTES.toMillis(1)
