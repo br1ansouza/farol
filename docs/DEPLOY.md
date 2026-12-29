@@ -55,6 +55,13 @@ O plano gratuito dá 100 CU-horas por projeto por mês e suspende o banco depois
 minutos sem consulta. A 0,25 CU, são cerca de 13 horas ligado por dia. Ligado o dia inteiro,
 a cota acaba em uns 17 dias e o banco fica suspenso até o mês seguinte.
 
+Com o app em segundo plano e o aparelho parado, o Android guarda as posições
+na fila local e agenda o envio para o próximo minuto 00 ou 30. O sistema pode
+atrasar o trabalho. A primeira posição, mudanças de estado e leituras com o
+app na tela continuam pedindo envio imediato. Com duas janelas de cinco minutos
+por hora a 0,25 CU, só os batimentos somariam 31 CU-h em 31 dias se todos
+os aparelhos enviassem juntos. Confira o consumo real após atualizar todos.
+
 O que o servidor faz para o banco conseguir dormir:
 
 - `/api/saude` não consulta o banco. O Render chama essa rota a cada cinco segundos.
