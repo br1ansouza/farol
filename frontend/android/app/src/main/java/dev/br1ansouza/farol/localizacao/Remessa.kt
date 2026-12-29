@@ -42,6 +42,7 @@ object Remessa {
 
     const val TRABALHO = "envio_de_posicoes"
 
+    private const val BATIMENTO = "envio_parado"
     private const val TAMANHO_DO_LOTE = 200
     private const val TRAVA_MS = 60_000L
 
@@ -174,7 +175,18 @@ object Remessa {
         WorkManager.getInstance(app).enqueueUniqueWork(TRABALHO, ExistingWorkPolicy.REPLACE, pedido)
     }
 
+    // Um trabalho separado para nunca adiar a recuperação de uma falha de rede.
+    // KEEP preserva o primeiro horário mesmo que cheguem mais leituras.
+    fun agendarBatimento(context: Context) {
+        val pedido = OneTimeWorkRequest.Builder(Envio::class.java)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setInitialDelay(Batimento.esperaMs(System.currentTimeMillis()), TimeUnit.MILLISECONDS)
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(BATIMENTO, ExistingWorkPolicy.KEEP, pedido)
+    }
+
     fun cancelar(context: Context) {
+        WorkManager.getInstance(context).cancelUniqueWork(BATIMENTO)
         WorkManager.getInstance(context).cancelUniqueWork(TRABALHO)
     }
 
